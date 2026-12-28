@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, Image, TextInput, TouchableOpacity, StyleSheet, Platform, Linking, Modal, useColorScheme as useRNColorScheme } from 'react-native';
 import { Ionicons } from "@expo/vector-icons";
 import { useSettings } from "../store/SettingsContext";
-import { useExpenses } from "../store/ExpenseContext";
 import { registerForPushNotificationsAsync, isNotificationSupported } from "../lib/notifications";
 import { CustomAlert } from "./ui/CustomAlert";
 import { LinearGradient } from 'expo-linear-gradient';
@@ -30,7 +29,6 @@ interface OnboardingTourProps {
 
 export const OnboardingTour: React.FC<OnboardingTourProps> = ({ visible, onComplete, isWelcomeBack = false }) => {
     const { theme, updateSettings, name, avatar: settingsAvatar, resetToDefaults } = useSettings();
-    const { resetExpenses } = useExpenses();
     const systemScheme = useRNColorScheme();
     const isDark = theme === 'system' ? systemScheme === 'dark' : theme === 'dark';
 
@@ -240,10 +238,9 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ visible, onCompl
                             Your elegant journey to financial freedom starts here.
                         </Animated.Text>
                         <TouchableOpacity
-                            onPress={async () => {
-                                // FRESH START: Clear any old data
+                            onPress={() => {
+                                // Entries are never cleared here: a returning user also lands on this step when settings fail to load
                                 resetToDefaults();
-                                await resetExpenses();
                                 setStep(s => s + 1);
                             }}
                             activeOpacity={0.8}

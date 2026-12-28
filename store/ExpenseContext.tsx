@@ -320,28 +320,25 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
             console.error("Failed to update expense", e);
         }
     };
+    // Clears every entry of this account. Throws when it fails, so the screen can say so.
     const resetExpenses = async () => {
-        try {
-            if (Platform.OS === 'web') {
-                const { error } = await supabase
-                    .from('expenses')
-                    .update({ deleted: true, updated_at: new Date().toISOString() })
-                    .eq('user_id', userId);
-                if (error) console.error("Supabase reset error:", error);
-                setExpenses([]);
-                return;
-            }
-
-            // Local Reset: Mark all for the user as deleted
-            await db.update(expensesSchema)
-                .set({ deleted: true, syncStatus: 'PENDING', updatedAt: new Date() })
-                .where(eq(expensesSchema.userId, userId));
-
+        if (Platform.OS === 'web') {
+            const { error } = await supabase
+                .from('expenses')
+                .update({ deleted: true, updated_at: new Date().toISOString() })
+                .eq('user_id', userId)
+                .eq('deleted', false);
+            if (error) throw error;
             setExpenses([]);
-            SyncService.pushChanges();
-        } catch (e) {
-            console.error("Failed to reset expenses", e);
+            return;
         }
+
+        await db.update(expensesSchema)
+            .set({ deleted: true, syncStatus: 'PENDING', updatedAt: new Date() })
+            .where(and(eq(expensesSchema.userId, userId), eq(expensesSchema.deleted, false)));
+
+        setExpenses([]);
+        SyncService.pushChanges();
     };
 
     return (

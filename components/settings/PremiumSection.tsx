@@ -9,13 +9,11 @@ interface PremiumSectionProps {
 }
 
 export const PremiumSection: React.FC<PremiumSectionProps> = ({ showCustomAlert }) => {
-    // START: Refreshing Hook Usage
     const settings = useSettings();
     const isPremium = settings?.isPremium ?? false;
     const updateSettings = settings?.updateSettings ?? (() => { });
     const [isProcessing, setIsProcessing] = useState(false);
     const [showExportModal, setShowExportModal] = useState(false);
-    // END: Hook Usage
 
     const handleActivatePro = () => {
         setIsProcessing(true);
@@ -23,7 +21,6 @@ export const PremiumSection: React.FC<PremiumSectionProps> = ({ showCustomAlert 
         setTimeout(() => {
             setIsProcessing(false);
             updateSettings({ isPremium: true, automaticCloudSync: true });
-            // Alert.alert("Welcome to Pro!", "You are now a DailyXpense Pro member for life! 💎🚀");
         }, 2000);
     };
 

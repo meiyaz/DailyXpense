@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../store/AuthContext";
+import { useExpenses } from "../../store/ExpenseContext";
 import Constants from 'expo-constants';
 import { CustomAlert } from "../ui/CustomAlert";
 
 export const AccountSection: React.FC = () => {
     const { signOut } = useAuth();
+    const { expenses, resetExpenses } = useExpenses();
 
     const [alertConfig, setAlertConfig] = useState({
         visible: false,
@@ -19,6 +21,18 @@ export const AccountSection: React.FC = () => {
     const closeAlert = () => setAlertConfig(prev => ({ ...prev, visible: false }));
     const showCustomAlert = (title: string, message: string, icon: any, buttons: any[] = [{ text: "OK" }]) => {
         setAlertConfig({ visible: true, title, message, icon, buttons });
+    };
+
+    const handleDeleteAll = async () => {
+        let result: [string, string, any] = ["Entries Deleted", "All your income and expenses have been removed.", "checkmark-circle"];
+        try {
+            await resetExpenses();
+        } catch (error) {
+            console.error(error);
+            result = ["Not Deleted", "Your entries could not be deleted. Check your internet connection and try again.", "warning"];
+        }
+        // wait for the confirm box to close first
+        setTimeout(() => showCustomAlert(...result), 300);
     };
 
     return (
@@ -49,20 +63,30 @@ export const AccountSection: React.FC = () => {
                     <Ionicons name="chevron-forward" size={16} color="#d1d5db" />
                 </Pressable>
 
-                {/* Reset Data */}
-                <View
-                    className="flex-row items-center justify-between p-3 opacity-40"
+                {/* Delete all entries */}
+                <Pressable
+                    disabled={expenses.length === 0}
+                    onPress={() => {
+                        showCustomAlert(
+                            "Delete All Entries",
+                            `This removes all ${expenses.length} income and expense entries from this account on every device. You can't undo it. Export them first if you may need them.`,
+                            "trash",
+                            [
+                                { text: "Cancel", style: "cancel" },
+                                { text: "Delete All", style: "destructive", onPress: handleDeleteAll }
+                            ]
+                        );
+                    }}
+                    className={`flex-row items-center justify-between p-3 active:bg-gray-100 dark:active:bg-gray-800 ${expenses.length === 0 ? 'opacity-40' : ''}`}
                 >
                     <View className="flex-row items-center">
-                        <View className="w-7 h-7 bg-gray-50 dark:bg-gray-800 rounded-full items-center justify-center mr-3">
-                            <Ionicons name="trash-outline" size={14} color="#9ca3af" />
+                        <View className="w-7 h-7 bg-red-50 dark:bg-red-900/20 rounded-full items-center justify-center mr-3">
+                            <Ionicons name="trash-outline" size={14} color="#EF4444" />
                         </View>
-                        <Text className="text-sm font-medium text-gray-400">Delete All Data</Text>
+                        <Text className="text-sm font-medium text-red-600 dark:text-red-400">Delete All Entries</Text>
                     </View>
-                    <View className="bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
-                        <Text className="text-[8px] font-bold text-gray-500 uppercase">SOON</Text>
-                    </View>
-                </View>
+                    <Ionicons name="chevron-forward" size={16} color="#d1d5db" />
+                </Pressable>
             </View>
 
             {/* App Info */}
