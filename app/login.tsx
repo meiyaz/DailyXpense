@@ -2,7 +2,7 @@ import { View, Text, Pressable, TextInput, ActivityIndicator, Keyboard, Image, S
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { useAuth } from "../store/AuthContext";
+import { googleIsOn, useAuth } from "../store/AuthContext";
 import { Stack, useRouter } from "expo-router";
 import { useSettings } from "../store/SettingsContext";
 import * as LocalAuthentication from "expo-local-authentication";
@@ -11,7 +11,7 @@ import { FloatingBackground } from "../components/FloatingBackground";
 import { CustomAlert } from "../components/ui/CustomAlert";
 
 export default function Login() {
-    const { sendOtp, verifyOtp } = useAuth();
+    const { sendOtp, verifyOtp, signInWithGoogle } = useAuth();
     const { securityPin, updateSettings, setIsAppUnlocked } = useSettings();
 
     const router = useRouter();
@@ -22,6 +22,7 @@ export default function Login() {
     const [pin, setPin] = useState("");
     const [confirmPin, setConfirmPin] = useState("");
     const [loading, setLoading] = useState(false);
+    const [googleReady, setGoogleReady] = useState(false);
     const [resendTimer, setResendTimer] = useState(0);
     const [emailError, setEmailError] = useState("");
     const [sendSuccess, setSendSuccess] = useState(false);
@@ -39,6 +40,18 @@ export default function Login() {
     const closeAlert = () => setAlertConfig(prev => ({ ...prev, visible: false }));
     const showCustomAlert = (title: string, message: string, icon: any, buttons: any[] = [{ text: "OK" }]) => {
         setAlertConfig({ visible: true, title, message, icon, buttons });
+    };
+
+    // The Google button appears once Google is switched on in the Supabase project
+    useEffect(() => {
+        googleIsOn().then(setGoogleReady);
+    }, []);
+
+    const handleGoogle = async () => {
+        setLoading(true);
+        const { error } = await signInWithGoogle();
+        setLoading(false);
+        if (error) showCustomAlert("Google Sign-In", error.message || "Could not sign in with Google. Please try again.", "alert-circle");
     };
 
     useEffect(() => {
@@ -249,8 +262,8 @@ export default function Login() {
                         <Text className="text-3xl font-black text-gray-900 tracking-tighter">DailyXpense</Text>
 
                         {mode !== "landing" && (
-                            <View className="mt-2 px-3 py-1 bg-blue-50 rounded-full border border-blue-100">
-                                <Text className="text-blue-600 font-bold text-[8px] tracking-widest uppercase">
+                            <View className="mt-2 px-3 py-1 bg-primary/10 rounded-full border border-primary/20">
+                                <Text className="text-primary font-bold text-[8px] tracking-widest uppercase">
                                     {mode === "email" ? "Authentication" : "Verification"}
                                 </Text>
                             </View>
@@ -263,7 +276,7 @@ export default function Login() {
                             <Animated.View entering={FadeIn.duration(500)} className="items-center">
                                 <Text className="text-5xl font-black text-gray-900 leading-[1.1] tracking-tight text-center mb-6">
                                     Your money,{"\n"}
-                                    <Text className="text-blue-600">mastered.</Text>
+                                    <Text className="text-primary">mastered.</Text>
                                 </Text>
                                 <Text className="text-gray-400 text-lg leading-6 text-center px-4">
                                     The institutional way to manage personal wealth with effortless style.
@@ -309,7 +322,7 @@ export default function Login() {
                                     {[0, 1, 2, 3, 4, 5].map((i) => (
                                         <View
                                             key={i}
-                                            className={`w-[45px] h-12 border-b-2 items-center justify-center ${otp.length === i ? 'border-blue-600' : 'border-gray-100'}`}
+                                            className={`w-[45px] h-12 border-b-2 items-center justify-center ${otp.length === i ? 'border-primary' : 'border-gray-100'}`}
                                         >
                                             <Text className="text-3xl font-black text-gray-900">
                                                 {otp[i] || ""}
@@ -333,7 +346,7 @@ export default function Login() {
                                         <Text className="text-gray-400 font-bold text-xs tracking-widest uppercase">Valid for {resendTimer}s</Text>
                                     ) : (
                                         <Pressable onPress={() => handleSendOtp(true)}>
-                                            <Text className="text-blue-600 font-black text-xs uppercase tracking-widest">Resend Code</Text>
+                                            <Text className="text-primary font-black text-xs uppercase tracking-widest">Resend Code</Text>
                                         </Pressable>
                                     )}
                                 </View>
@@ -349,7 +362,7 @@ export default function Login() {
                                     {[0, 1, 2, 3].map((i) => (
                                         <View
                                             key={i}
-                                            className={`w-12 h-12 rounded-2xl border-2 items-center justify-center ${pin.length === i ? 'border-blue-600 bg-blue-50/50' : 'border-gray-100'}`}
+                                            className={`w-12 h-12 rounded-2xl border-2 items-center justify-center ${pin.length === i ? 'border-primary bg-primary/5' : 'border-gray-100'}`}
                                         >
                                             <View className={`w-3 h-3 rounded-full ${pin.length > i ? 'bg-gray-900' : 'bg-transparent'}`} />
                                         </View>
@@ -385,7 +398,7 @@ export default function Login() {
                                     {[0, 1, 2, 3].map((i) => (
                                         <View
                                             key={i}
-                                            className={`w-12 h-12 rounded-2xl border-2 items-center justify-center ${confirmPin.length === i ? 'border-blue-600 bg-blue-50/50' : 'border-gray-100'}`}
+                                            className={`w-12 h-12 rounded-2xl border-2 items-center justify-center ${confirmPin.length === i ? 'border-primary bg-primary/5' : 'border-gray-100'}`}
                                         >
                                             <View className={`w-3 h-3 rounded-full ${confirmPin.length > i ? 'bg-gray-900' : 'bg-transparent'}`} />
                                         </View>
@@ -420,19 +433,22 @@ export default function Login() {
                         <View className="gap-4">
                             <Pressable
                                 onPress={() => setMode("email")}
-                                className="w-full bg-blue-600 h-16 rounded-2xl flex-row items-center justify-center shadow-xl shadow-blue-500/30 active:scale-[0.98] transition-all"
+                                className="w-full bg-primary h-16 rounded-2xl flex-row items-center justify-center shadow-xl shadow-primary/30 active:scale-[0.98] transition-all"
                             >
                                 <Text className="font-bold text-white text-xl">Get Started</Text>
                                 <Ionicons name="arrow-forward" size={20} color="white" style={{ marginLeft: 8 }} />
                             </Pressable>
 
-                            <View className="w-full h-16 border border-gray-100 rounded-2xl flex-row items-center justify-center opacity-40">
-                                <Ionicons name="logo-google" size={20} color="black" style={{ marginRight: 12 }} />
-                                <Text className="font-bold text-gray-600 text-lg">Google Sign-In</Text>
-                                <View className="ml-3 bg-gray-100 px-2 py-0.5 rounded-md">
-                                    <Text className="text-[8px] font-black text-gray-400 tracking-tighter">SOON</Text>
-                                </View>
-                            </View>
+                            {googleReady && (
+                                <Pressable
+                                    onPress={handleGoogle}
+                                    disabled={loading}
+                                    className={`w-full h-16 bg-white border border-gray-200 rounded-2xl flex-row items-center justify-center active:opacity-80 ${loading ? 'opacity-40' : ''}`}
+                                >
+                                    <Ionicons name="logo-google" size={20} color="black" style={{ marginRight: 12 }} />
+                                    <Text className="font-bold text-gray-700 text-lg">Continue with Google</Text>
+                                </Pressable>
+                            )}
                         </View>
                     ) : (
                         <Pressable
@@ -443,7 +459,7 @@ export default function Login() {
                                 else if (mode === "confirm_pin") handleCompletePinSetup();
                             }}
                             disabled={loading || (mode === "email" && !email.trim().toLowerCase().match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/))}
-                            className={`w-full bg-blue-600 h-16 rounded-2xl items-center justify-center shadow-xl shadow-blue-500/30 active:scale-[0.98] ${loading || (mode === "email" && !email.trim().toLowerCase().match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) ? 'opacity-40' : ''}`}
+                            className={`w-full bg-primary h-16 rounded-2xl items-center justify-center shadow-xl shadow-primary/30 active:scale-[0.98] ${loading || (mode === "email" && !email.trim().toLowerCase().match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) ? 'opacity-40' : ''}`}
                         >
                             {loading ? (
                                 <ActivityIndicator color="white" />

@@ -1,5 +1,6 @@
 import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const storageAdapter = {
@@ -20,6 +21,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
         storage: storageAdapter,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: false,
+        // On the web, Google sign in comes back to the page with the session in its address
+        detectSessionInUrl: Platform.OS === 'web',
     },
 });

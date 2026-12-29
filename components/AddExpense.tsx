@@ -1,4 +1,5 @@
-import { View, Text, TextInput, Pressable, Platform, KeyboardAvoidingView, Modal, useColorScheme } from "react-native";
+import { useAccent } from "../store/useAccent";
+import { ActivityIndicator, View, Text, TextInput, Pressable, Platform, KeyboardAvoidingView, Modal, useColorScheme } from "react-native";
 import { useState, useRef, useEffect } from "react";
 import { useExpenses } from "../store/ExpenseContext";
 import { useSettings } from "../store/SettingsContext";
@@ -7,10 +8,12 @@ import { CategoryPicker } from "./CategoryPicker";
 import { DatePicker } from "./ui/DatePicker";
 import { predictCategory } from "../services/CategoryPredictor";
 import { CustomAlert } from "./ui/CustomAlert";
+import { scanReceipt } from "../lib/scanReceipt";
 
 export function AddExpense() {
+    const accent = useAccent();
     const { addExpense, expenses } = useExpenses();
-    const { categories, theme, maxAmount } = useSettings();
+    const { categories, theme, maxAmount, locale, isPremium } = useSettings();
     const systemScheme = useColorScheme();
     const isDark = theme === 'dark' || (theme === 'system' && systemScheme === 'dark');
 
@@ -25,6 +28,8 @@ export function AddExpense() {
     // UI State
     const [isExpanded, setIsExpanded] = useState(false);
     const [showCategoryPicker, setShowCategoryPicker] = useState(false);
+    const [isReading, setIsReading] = useState(false);
+    const [scanNote, setScanNote] = useState("");
 
     const [alertConfig, setAlertConfig] = useState({
         visible: false,
@@ -94,6 +99,48 @@ export function AddExpense() {
         }
     };
 
+    // Fills the form from a photo of a receipt. The person checks it and saves it.
+    const scan = async (from: 'camera' | 'library') => {
+        setScanNote("");
+        try {
+            const receipt = await scanReceipt(from, locale, () => setIsReading(true));
+            if (!receipt) return;
+
+            setType('expense');
+            setHasManuallySelected(false);
+            if (receipt.merchant) setDescription(receipt.merchant);
+            if (receipt.date) setDate(receipt.date);
+            if (receipt.amount && receipt.amount <= maxAmount) setAmount(receipt.amount.toFixed(2));
+
+            const missing = [!receipt.amount && "amount", !receipt.merchant && "shop name", !receipt.date && "date"].filter(Boolean);
+            setScanNote(
+                receipt.amount && receipt.amount > maxAmount
+                    ? `The total ${receipt.amount.toFixed(2)} is above your transaction limit, so it was not filled in.`
+                    : missing.length
+                        ? `Could not read the ${missing.join(" and ")}. Please check the rest too.`
+                        : "Filled in from your receipt. Please check it before saving."
+            );
+        } catch (e: any) {
+            console.error("Receipt scan failed", e);
+            setScanNote(e?.message || "The receipt could not be read. Please type it in.");
+        } finally {
+            setIsReading(false);
+        }
+    };
+
+    const handleScan = () => {
+        if (!isPremium) {
+            showCustomAlert("PRO Feature", "Turn on Pro in Settings to fill this in from a photo of a receipt.", "camera");
+        } else if (Platform.OS === 'web') {
+            scan('library');
+        } else {
+            showCustomAlert("Scan a Receipt", "The photo is read on your phone and is not uploaded.", "camera", [
+                { text: "Choose Photo", onPress: () => scan('library') },
+                { text: "Take Photo", onPress: () => scan('camera') },
+            ]);
+        }
+    };
+
     const handleSubmit = () => {
         if (!description.trim() || !amount || !selectedCategory) {
             showCustomAlert("Missing Info", "Please fill in all fields.", "alert-circle");
@@ -114,6 +161,7 @@ export function AddExpense() {
         setType('expense');
         setDate(new Date());
         setHasManuallySelected(false);
+        setScanNote("");
         setIsExpanded(false);
     };
 
@@ -140,7 +188,7 @@ export function AddExpense() {
             {!isExpanded && (
                 <Pressable
                     onPress={() => setIsExpanded(true)}
-                    className="bg-blue-600 rounded-full p-4 absolute bottom-6 right-6 shadow-lg z-50 items-center justify-center"
+                    className="bg-primary rounded-full p-4 absolute bottom-6 right-6 shadow-lg z-50 items-center justify-center"
                 >
                     <Ionicons name="add" size={32} color="white" />
                 </Pressable>
@@ -161,13 +209,25 @@ export function AddExpense() {
                         onPress={() => setIsExpanded(false)}
                     >
                         <Pressable onPress={e => e.stopPropagation()}>
-                            <View className="bg-white dark:bg-gray-900 rounded-t-3xl p-5 shadow-xl border-t border-blue-50 dark:border-gray-800">
+                            <View className="bg-white dark:bg-gray-900 rounded-t-3xl p-5 shadow-xl border-t border-primary/20 dark:border-gray-800">
                                 <View className="mb-4">
                                     <View className="flex-row justify-between items-center mb-4">
                                         <Text className="text-lg font-bold text-gray-800 dark:text-white">New Transaction</Text>
-                                        <Pressable onPress={() => setIsExpanded(false)} className="p-2 bg-gray-50 dark:bg-gray-800 rounded-full">
-                                            <Ionicons name="close" size={20} color="#9ca3af" />
-                                        </Pressable>
+                                        <View className="flex-row items-center gap-2">
+                                            <Pressable
+                                                onPress={handleScan}
+                                                disabled={isReading}
+                                                className="flex-row items-center px-3 py-2 bg-primary/10 dark:bg-primary/20 rounded-full"
+                                            >
+                                                {isReading
+                                                    ? <ActivityIndicator size="small" color={accent} />
+                                                    : <Ionicons name="camera" size={16} color={accent} />}
+                                                <Text className="text-xs font-bold text-primary ml-1.5">{isReading ? "Reading..." : "Scan receipt"}</Text>
+                                            </Pressable>
+                                            <Pressable onPress={() => setIsExpanded(false)} accessibilityLabel="Close" className="p-2 bg-gray-50 dark:bg-gray-800 rounded-full">
+                                                <Ionicons name="close" size={20} color="#9ca3af" />
+                                            </Pressable>
+                                        </View>
                                     </View>
 
 
@@ -239,7 +299,7 @@ export function AddExpense() {
                                     <View className="flex-1 bg-gray-50 dark:bg-gray-800 rounded-xl overflow-hidden">
                                         <View className="flex-row items-center px-3 py-2">
                                             <TextInput
-                                                className="flex-1 font-bold text-xl text-gray-900 dark:text-white text-right p-0"
+                                                className="min-w-0 flex-1 font-bold text-xl text-gray-900 dark:text-white text-right p-0"
                                                 value={amount}
                                                 onChangeText={handleAmountChange}
                                                 keyboardType="numeric"
@@ -251,7 +311,7 @@ export function AddExpense() {
                                             <View
                                                 style={{
                                                     width: `${Math.min((parseFloat(amount) || 0) / maxAmount * 100, 100)}%`,
-                                                    backgroundColor: (parseFloat(amount) || 0) > maxAmount * 0.9 ? '#ef4444' : '#3b82f6',
+                                                    backgroundColor: (parseFloat(amount) || 0) > maxAmount * 0.9 ? '#ef4444' : accent,
                                                     height: '100%'
                                                 }}
                                             />
@@ -259,6 +319,10 @@ export function AddExpense() {
                                     </View>
                                 </View>
 
+
+                                {scanNote !== "" && (
+                                    <Text accessibilityLiveRegion="polite" className="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">{scanNote}</Text>
+                                )}
 
                                 <View className="flex-row items-center justify-between pt-2 mb-2">
                                     <Pressable
@@ -283,7 +347,7 @@ export function AddExpense() {
                                             paddingHorizontal: 20,
                                             paddingVertical: 10,
                                             borderRadius: 12,
-                                            backgroundColor: type === 'income' ? '#16a34a' : '#2563eb', // green-600 vs blue-600
+                                            backgroundColor: type === 'income' ? '#16a34a' : accent, // green-600 vs blue-600
                                         }}
                                     >
                                         <Text className="text-white font-bold text-sm mr-2">SAVE</Text>
@@ -306,16 +370,16 @@ export function AddExpense() {
                     customCategories={sortedCategories}
                     type={type}
                 />
+                <CustomAlert
+                    visible={alertConfig.visible}
+                    title={alertConfig.title}
+                    message={alertConfig.message}
+                    icon={alertConfig.icon}
+                    buttons={alertConfig.buttons}
+                    onClose={closeAlert}
+                />
             </Modal>
 
-            <CustomAlert
-                visible={alertConfig.visible}
-                title={alertConfig.title}
-                message={alertConfig.message}
-                icon={alertConfig.icon}
-                buttons={alertConfig.buttons}
-                onClose={closeAlert}
-            />
         </>
     );
 }

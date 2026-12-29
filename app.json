@@ -37,7 +37,24 @@
       "expo-router",
       "expo-sqlite",
       "@react-native-community/datetimepicker",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo for your profile or a receipt to scan.",
+          "cameraPermission": "Take a photo for your profile or of a receipt to scan.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "rn-mlkit-ocr",
+        {
+          "ocrModels": [
+            "latin"
+          ],
+          "ocrUseBundled": true
+        }
+      ]
     ],
     "extra": {
       "eas": {

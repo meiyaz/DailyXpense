@@ -148,7 +148,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ visible, onCompl
         updateSettings({ isPremium: true, automaticCloudSync: true });
         showCustomAlert(
             "Welcome to Pro!",
-            "We've enabled all Pro features for you. Step inside the future of finance.",
+            "All Pro features are on. They are free for now, and you can turn them off in Settings.",
             "sparkles",
             [{ text: "Let's Go!", onPress: () => setStep(s => s + 1) }]
         );
@@ -477,7 +477,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ visible, onCompl
                         <TouchableOpacity
                             onPress={onComplete}
                             activeOpacity={0.8}
-                            className={`w-full ${isDark ? 'bg-blue-600' : 'bg-gray-900'} py-5 rounded-2xl items-center shadow-2xl`}
+                            className={`w-full ${isDark ? 'bg-primary' : 'bg-gray-900'} py-5 rounded-2xl items-center shadow-2xl`}
                         >
                             <Text className="font-black text-white text-xl tracking-widest uppercase">Take Me There</Text>
                         </TouchableOpacity>

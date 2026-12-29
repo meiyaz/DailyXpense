@@ -1,8 +1,9 @@
 import { Modal, View, Text, Pressable, ScrollView, TouchableOpacity, TextInput, FlatList, useColorScheme as useRNColorScheme } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useSettings } from "../store/SettingsContext";
+import { useSettings, type Category } from "../store/SettingsContext";
 import { useExpenses } from "../store/ExpenseContext";
 import { useState, useMemo } from "react";
+import { byGroup, CATEGORY_ICONS, randomColor } from "../lib/categories";
 
 interface CategoryPickerProps {
     visible: boolean;
@@ -12,17 +13,6 @@ interface CategoryPickerProps {
     customCategories?: any[]; // Allow external sort override
     type?: 'expense' | 'income'; // Pass current transaction type
 }
-
-const AVAILABLE_ICONS = [
-    "cart", "car", "fast-food", "game-controller",
-    "home", "receipt", "medkit", "airplane",
-    "bicycle", "book", "briefcase", "cafe",
-    "camera", "fitness", "flower", "gift", "globe",
-    "hammer", "heart", "key", "library",
-    "map", "musical-notes", "paw", "phone-portrait",
-    "restaurant", "school", "shirt", "ticket",
-    "trophy", "wallet", "watch", "wine"
-];
 
 export function CategoryPicker({ visible, onClose, onSelect, selectedCategory, customCategories, type = 'expense' }: CategoryPickerProps) {
     const { categories: defaultCategories, addCategory, theme } = useSettings();
@@ -61,7 +51,8 @@ export function CategoryPicker({ visible, onClose, onSelect, selectedCategory, c
         });
     }, [expenses, defaultCategories, type]);
 
-    const displayCategories = customCategories || filteredAndSortedCategories;
+    const displayCategories: Category[] = customCategories || filteredAndSortedCategories;
+    const sections = byGroup(displayCategories);
 
     const handleAddCategory = () => {
         if (!newCategoryName.trim()) {
@@ -69,12 +60,11 @@ export function CategoryPicker({ visible, onClose, onSelect, selectedCategory, c
             return;
         }
 
-        // Simple random color generator
-        const colors = ["#EF4444", "#F59E0B", "#10B981", "#8B5CF6", "#6366F1", "#EC4899", "#3B82F6", "#14B8A6"];
-        const randomColor = colors[Math.floor(Math.random() * colors.length)];
-
-        addCategory(newCategoryName.trim(), randomColor, selectedIcon, type);
-        onSelect(newCategoryName.trim());
+        // Choose the category that already has this name instead of making a second one
+        const name = newCategoryName.trim();
+        const existing = defaultCategories.find((c) => c.name.toLowerCase() === name.toLowerCase() && (c.type || 'expense') === type);
+        if (!existing) addCategory(name, randomColor(), selectedIcon, type);
+        onSelect(existing?.name ?? name);
         resetForm();
         onClose();
     };
@@ -121,14 +111,14 @@ export function CategoryPicker({ visible, onClose, onSelect, selectedCategory, c
                             <Text className="text-sm font-bold text-gray-400 mb-2 uppercase">Choose Icon</Text>
                             <View className="flex-1 bg-gray-50 dark:bg-gray-800 rounded-2xl p-2 mb-6">
                                 <FlatList
-                                    data={AVAILABLE_ICONS}
+                                    data={CATEGORY_ICONS}
                                     keyExtractor={(item) => item}
                                     numColumns={6}
                                     columnWrapperStyle={{ justifyContent: 'space-between', marginBottom: 10 }}
                                     renderItem={({ item }) => (
                                         <Pressable
                                             onPress={() => setSelectedIcon(item)}
-                                            className={`w-10 h-10 items-center justify-center rounded-xl ${selectedIcon === item ? 'bg-blue-600' : 'bg-transparent'}`}
+                                            className={`w-10 h-10 items-center justify-center rounded-xl ${selectedIcon === item ? 'bg-primary' : 'bg-transparent'}`}
                                         >
                                             <Ionicons name={item as any} size={20} color={selectedIcon === item ? 'white' : (isDark ? '#9ca3af' : '#4b5563')} />
                                         </Pressable>
@@ -146,7 +136,7 @@ export function CategoryPicker({ visible, onClose, onSelect, selectedCategory, c
                                 </Pressable>
                                 <Pressable
                                     onPress={handleAddCategory}
-                                    className={`flex-1 p-4 rounded-xl items-center ${newCategoryName.trim() ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-700'}`}
+                                    className={`flex-1 p-4 rounded-xl items-center ${newCategoryName.trim() ? 'bg-primary' : 'bg-gray-300 dark:bg-gray-700'}`}
                                     disabled={!newCategoryName.trim()}
                                 >
                                     <Text className={`font-bold ${newCategoryName.trim() ? 'text-white' : 'text-gray-500 dark:text-gray-400'}`}>Create Category</Text>
@@ -156,8 +146,13 @@ export function CategoryPicker({ visible, onClose, onSelect, selectedCategory, c
                     ) : (
                         /* Grid of Categories */
                         <ScrollView className="flex-1 p-5">
-                            <View className="flex-row flex-wrap justify-between">
-                                {displayCategories.map((cat) => {
+                            {sections.map((section) => (
+                                <View key={section.title}>
+                                    {sections.length > 1 && (
+                                        <Text className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">{section.title}</Text>
+                                    )}
+                                    <View className="flex-row flex-wrap gap-x-[5%]">
+                                {section.items.map((cat) => {
                                     const isSelected = selectedCategory === cat.name;
                                     return (
                                         <TouchableOpacity
@@ -196,7 +191,11 @@ export function CategoryPicker({ visible, onClose, onSelect, selectedCategory, c
                                         </TouchableOpacity>
                                     );
                                 })}
+                                    </View>
+                                </View>
+                            ))}
 
+                            <View className="flex-row">
                                 {/* Add New Button */}
                                 <TouchableOpacity
                                     onPress={() => setIsAdding(true)}

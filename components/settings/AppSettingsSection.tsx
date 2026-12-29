@@ -1,3 +1,4 @@
+import { useAccent } from "../../store/useAccent";
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from "@expo/vector-icons";
@@ -25,6 +26,7 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({
     currencies
 }) => {
     const { currency, theme, maxAmount, lastSyncTime } = useSettings();
+    const accent = useAccent();
 
     return (
         <View className="mb-6">
@@ -92,7 +94,7 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({
                 >
                     <View className="flex-row items-center">
                         <View className="w-7 h-7 bg-gray-50 dark:bg-gray-800 rounded-full items-center justify-center mr-3">
-                            <Ionicons name="cloud-upload-outline" size={14} color="#2563eb" />
+                            <Ionicons name="cloud-upload-outline" size={14} color={accent} />
                         </View>
                         <View>
                             <Text className="text-sm font-medium text-gray-700 dark:text-gray-300">Cloud Sync</Text>

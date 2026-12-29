@@ -125,7 +125,7 @@ export default function ExportModal({ visible, onClose, allowedFormats }: Export
                             <Pressable
                                 key={type}
                                 onPress={() => setExportFilter(type)}
-                                className={`px-4 py-2 rounded-lg border ${exportFilter === type ? 'bg-blue-600 border-blue-600' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'}`}
+                                className={`px-4 py-2 rounded-lg border ${exportFilter === type ? 'bg-primary border-primary' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'}`}
                             >
                                 <Text className={`font-bold capitalize ${exportFilter === type ? 'text-white' : 'text-gray-600 dark:text-gray-300'}`}>{type}</Text>
                             </Pressable>
@@ -141,8 +141,8 @@ export default function ExportModal({ visible, onClose, allowedFormats }: Export
                                     key={fmt.id}
                                     onPress={() => setExportFormat(fmt.id as any)}
                                     className={`w-[48%] flex-row items-center justify-center px-2 py-4 rounded-xl border-2 relative ${isPro && !isPremium
-                                        ? (exportFormat === fmt.id ? 'bg-blue-600 border-yellow-400' : 'bg-white dark:bg-gray-800 border-yellow-400')
-                                        : (exportFormat === fmt.id ? 'bg-blue-600 border-blue-600' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700')
+                                        ? (exportFormat === fmt.id ? 'bg-primary border-yellow-400' : 'bg-white dark:bg-gray-800 border-yellow-400')
+                                        : (exportFormat === fmt.id ? 'bg-primary border-primary' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700')
                                         }`}
                                 >
                                     {isPro && !isPremium && (
@@ -198,7 +198,7 @@ export default function ExportModal({ visible, onClose, allowedFormats }: Export
                     <Pressable
                         onPress={handleExport}
                         disabled={isExporting}
-                        className={`bg-blue-600 p-4 rounded-xl items-center ${isExporting ? 'opacity-60' : ''}`}
+                        className={`bg-primary p-4 rounded-xl items-center ${isExporting ? 'opacity-60' : ''}`}
                     >
                         <Text className="text-white font-bold text-lg">
                             {isExporting ? 'Preparing...' : exportFormat === 'whatsapp' ? 'Share on WhatsApp' : `Export to ${exportFormat.toUpperCase()}`}

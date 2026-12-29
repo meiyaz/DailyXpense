@@ -5,6 +5,8 @@ import { useState, useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useExpenses } from "../store/ExpenseContext";
 import { useSettings } from "../store/SettingsContext";
+import { useAccent } from "../store/useAccent";
+import { UNGROUPED } from "../lib/categories";
 import { LineChart, PieChart } from "react-native-gifted-charts";
 import { useRouter } from "expo-router";
 import { formatAmount } from "../lib/format";
@@ -16,6 +18,8 @@ type Tab = "today" | "weekly" | "monthly" | "yearly";
 export default function Dashboard() {
     const { expenses } = useExpenses();
     const { categories, locale, currency, theme, isPremium } = useSettings();
+    const accent = useAccent();
+    const [pieBy, setPieBy] = useState<'category' | 'group'>('category');
     const systemColorScheme = useRNColorScheme();
     const isDark = theme === 'dark' || (theme === 'system' && systemColorScheme === 'dark');
 
@@ -126,20 +130,32 @@ export default function Dashboard() {
             const cat = e.category || "Other";
             categoryMap[cat] = (categoryMap[cat] || 0) + e.amount;
         });
-        const pieData = Object.entries(categoryMap).map(([name, value]) => ({
+        const pieData: { value: number; color: string; name: string }[] = Object.entries(categoryMap).map(([name, value]) => ({
             value,
             color: categories.find(c => c.name === name)?.color || "#94a3b8",
             name
         })).sort((a, b) => b.value - a.value);
 
+        // The same spending added up by group. A group takes the colour of its largest category.
+        const groupData: typeof pieData = [];
+        pieData.forEach(slice => {
+            const name = categories.find(c => c.name === slice.name)?.group || UNGROUPED;
+            const group = groupData.find(g => g.name === name);
+            if (group) group.value += slice.value;
+            else groupData.push({ ...slice, name });
+        });
+        groupData.sort((a, b) => b.value - a.value);
+
         return {
             financials: { income, expense, net: income - expense },
-            chartData: { trendData, pieData },
+            chartData: { trendData, pieData, groupData },
             displayLabel: label
         };
     }, [expenses, activeTab, periodOffset, categories, locale]);
 
-    const styles = createStyles(isDark, windowWidth);
+    const hasGroups = categories.some(c => c.group);
+    const pie = hasGroups && pieBy === 'group' ? chartData.groupData : chartData.pieData;
+    const styles = createStyles(isDark, windowWidth, accent);
 
     return (
         <View style={styles.container}>
@@ -158,7 +174,7 @@ export default function Dashboard() {
                 <View style={styles.timelineController}>
                     <TouchableOpacity style={styles.dropdownBtn} onPress={() => setShowPeriodPicker(true)}>
                         <Text style={styles.dropdownText}>{periodLabels[activeTab]}</Text>
-                        <Ionicons name="chevron-down" size={12} color="#3b82f6" />
+                        <Ionicons name="chevron-down" size={12} color={accent} />
                     </TouchableOpacity>
 
                     <View style={styles.navVDivider} />
@@ -202,7 +218,7 @@ export default function Dashboard() {
                                             <Text style={[styles.pickerItemText, activeTab === tab && styles.pickerItemTextActive]}>
                                                 {periodLabels[tab]}
                                             </Text>
-                                            {activeTab === tab && <Ionicons name="checkmark-circle" size={18} color="#3b82f6" />}
+                                            {activeTab === tab && <Ionicons name="checkmark-circle" size={18} color={accent} />}
                                         </View>
                                     </TouchableOpacity>
                                 ))}
@@ -221,7 +237,7 @@ export default function Dashboard() {
                             </Text>
                         </View>
                         <LinearGradient
-                            colors={isDark ? ['#1e3a8a', '#1e40af'] : ['#3b82f6', '#2563eb']}
+                            colors={[accent, accent + 'cc']}
                             style={styles.compactIconBg}
                         >
                             <Ionicons name="wallet" size={20} color="#fff" />
@@ -261,15 +277,15 @@ export default function Dashboard() {
                                         height={160}
                                         spacing={(windowWidth - 140) / 6}
                                         initialSpacing={15}
-                                        color="#3b82f6"
+                                        color={accent}
                                         thickness={4}
-                                        startFillColor="rgba(59, 130, 246, 0.25)"
-                                        endFillColor="rgba(59, 130, 246, 0)"
-                                        dataPointsColor="#3b82f6"
+                                        startFillColor={accent + '40'}
+                                        endFillColor={accent + '00'}
+                                        dataPointsColor={accent}
                                         dataPointsRadius={4}
                                         pointerConfig={{
-                                            pointerStripColor: '#3b82f6',
-                                            pointerColor: '#3b82f6',
+                                            pointerStripColor: accent,
+                                            pointerColor: accent,
                                             radius: 6,
                                             pointerLabelComponent: (items: any) => (
                                                 <View style={styles.pointerLabel}>
@@ -302,7 +318,12 @@ export default function Dashboard() {
 
                             <View style={styles.chartCard}>
                                 <View style={styles.chartHeader}>
-                                    <Text style={styles.chartTitle}>Category Mix</Text>
+                                    <Text style={styles.chartTitle}>{pieBy === 'group' && hasGroups ? 'Group Mix' : 'Category Mix'}</Text>
+                                    {hasGroups && (
+                                        <TouchableOpacity onPress={() => setPieBy(pieBy === 'group' ? 'category' : 'group')}>
+                                            <Text style={styles.chartSwitch}>{pieBy === 'group' ? 'Show categories' : 'Show groups'}</Text>
+                                        </TouchableOpacity>
+                                    )}
                                 </View>
                                 {chartData.pieData.length > 0 ? (
                                     <View style={styles.pieContainer}>
@@ -310,7 +331,7 @@ export default function Dashboard() {
                                             donut
                                             radius={65}
                                             innerRadius={50}
-                                            data={isPremium ? chartData.pieData : [{ value: 40, color: '#93c5fd' }, { value: 30, color: '#3b82f6' }, { value: 30, color: '#1d4ed8' }]}
+                                            data={isPremium ? pie : [{ value: 40, color: accent + '55' }, { value: 30, color: accent }, { value: 30, color: accent + 'aa' }]}
                                             centerLabelComponent={() => (
                                                 <Text style={{ fontSize: 12, fontWeight: '900', color: isDark ? '#fff' : '#1e293b' }}>
                                                     {isPremium ? `${Math.round((financials.expense / (financials.income || financials.expense || 1)) * 100)}%` : '??%'}
@@ -318,10 +339,11 @@ export default function Dashboard() {
                                             )}
                                         />
                                         <View style={styles.pieLegend}>
-                                            {(isPremium ? chartData.pieData : [{ name: 'Category A', color: '#93c5fd' }, { name: 'Category B', color: '#3b82f6' }, { name: 'Category C', color: '#1d4ed8' }]).slice(0, 3).map((item, idx) => (
+                                            {(isPremium ? pie : [{ name: 'Category A', color: accent + '55' }, { name: 'Category B', color: accent }, { name: 'Category C', color: accent + 'aa' }]).slice(0, 5).map((item, idx) => (
                                                 <View key={idx} style={styles.legendRow}>
                                                     <View style={[styles.legendDot, { backgroundColor: item.color }]} />
                                                     <Text style={styles.legendName} numberOfLines={1}>{isPremium ? item.name : '??????'}</Text>
+                                                    {isPremium && <Text style={styles.legendValue}>{currency}{formatAmount((item as { value?: number }).value ?? 0, locale)}</Text>}
                                                 </View>
                                             ))}
                                         </View>
@@ -340,10 +362,10 @@ export default function Dashboard() {
                         <BlurView intensity={Platform.OS === 'android' ? 100 : 80} tint={isDark ? 'systemThickMaterialDark' : 'systemThickMaterialLight'} style={StyleSheet.absoluteFill}>
                             <View style={styles.proOverlay}>
                                 <LinearGradient
-                                    colors={isDark ? ['#1e3a8a', '#1e40af'] : ['#eff6ff', '#dbeafe']}
+                                    colors={[accent + '15', accent + '30']}
                                     style={styles.proIconContainer}
                                 >
-                                    <Ionicons name="lock-closed" size={24} color="#3b82f6" />
+                                    <Ionicons name="lock-closed" size={24} color={accent} />
                                 </LinearGradient>
                                 <Text style={styles.proTitle}>Spend Review Pro</Text>
                                 <Text style={styles.proDesc}>Unlock advanced charts & analysis.</Text>
@@ -361,7 +383,7 @@ export default function Dashboard() {
     );
 }
 
-const createStyles = (isDark: boolean, windowWidth: number) => StyleSheet.create({
+const createStyles = (isDark: boolean, windowWidth: number, accent: string) => StyleSheet.create({
     container: { flex: 1, backgroundColor: isDark ? '#000' : '#f8fafc' },
     headerSafeArea: { backgroundColor: isDark ? '#000' : '#f8fafc' },
     customHeader: {
@@ -417,7 +439,7 @@ const createStyles = (isDark: boolean, windowWidth: number) => StyleSheet.create
     navActionBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? '#1f2937' : '#f8fafc' },
     dateLabelContainer: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
     dateMainLabel: { fontSize: 13, fontWeight: '900', color: isDark ? '#fff' : '#1e293b', letterSpacing: -0.3 },
-    dateSubLabel: { fontSize: 8, fontWeight: '900', color: '#3b82f6', marginTop: 1, letterSpacing: 1 },
+    dateSubLabel: { fontSize: 8, fontWeight: '900', color: accent, marginTop: 1, letterSpacing: 1 },
 
     modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 24 },
     pickerCard: { width: '100%', maxWidth: 300, backgroundColor: isDark ? '#111827' : '#fff', borderRadius: 24, padding: 8, borderWidth: 1, borderColor: isDark ? '#1f2937' : '#f1f5f9' },
@@ -425,7 +447,7 @@ const createStyles = (isDark: boolean, windowWidth: number) => StyleSheet.create
     pickerItemActive: { backgroundColor: isDark ? '#1f2937' : '#f1f5f9' },
     pickerItemContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     pickerItemText: { fontSize: 15, fontWeight: '700', color: isDark ? '#94a3b8' : '#64748b' },
-    pickerItemTextActive: { color: '#3b82f6' },
+    pickerItemTextActive: { color: accent },
 
     compactCard: {
         backgroundColor: isDark ? '#111827' : '#fff',
@@ -459,10 +481,11 @@ const createStyles = (isDark: boolean, windowWidth: number) => StyleSheet.create
 
     chartsGrid: { gap: 16 },
     chartCard: { backgroundColor: isDark ? '#111827' : '#fff', borderRadius: 24, padding: 20, borderWidth: 1, borderColor: isDark ? '#1f2937' : 'rgba(0,0,0,0.02)' },
-    chartHeader: { marginBottom: 16 },
+    chartHeader: { marginBottom: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    chartSwitch: { fontSize: 12, fontWeight: '800', color: accent },
     chartTitle: { fontSize: 11, fontWeight: '800', color: isDark ? '#94a3b8' : '#64748b', textTransform: 'uppercase', letterSpacing: 1.5 },
     axisText: { color: isDark ? '#94a3b8' : '#64748b', fontSize: 10 },
-    pointerLabel: { padding: 8, backgroundColor: isDark ? '#111827' : '#fff', borderRadius: 8, borderWidth: 1, borderColor: '#3b82f6', width: 90, alignItems: 'center', justifyContent: 'center', marginLeft: -45, marginTop: -40 },
+    pointerLabel: { padding: 8, backgroundColor: isDark ? '#111827' : '#fff', borderRadius: 8, borderWidth: 1, borderColor: accent, width: 90, alignItems: 'center', justifyContent: 'center', marginLeft: -45, marginTop: -40 },
     pointerText: { fontSize: 10, fontWeight: '900', color: isDark ? '#fff' : '#1e293b' },
 
     emptyView: { height: 140, justifyContent: 'center', alignItems: 'center' },
@@ -471,13 +494,14 @@ const createStyles = (isDark: boolean, windowWidth: number) => StyleSheet.create
     pieLegend: { flex: 1, marginLeft: 20, gap: 8 },
     legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     legendDot: { width: 8, height: 8, borderRadius: 4 },
-    legendName: { fontSize: 11, color: isDark ? '#94a3b8' : '#64748b', fontWeight: '700' },
+    legendValue: { fontSize: 11, color: isDark ? '#e2e8f0' : '#1e293b', fontWeight: '800' },
+    legendName: { flex: 1, fontSize: 11, color: isDark ? '#94a3b8' : '#64748b', fontWeight: '700' },
 
     proSectionContainer: { position: 'relative', overflow: 'hidden', borderRadius: 24 },
     proOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
     proIconContainer: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
     proTitle: { fontSize: 18, fontWeight: '900', color: isDark ? '#fff' : '#1e293b' },
     proDesc: { fontSize: 12, fontWeight: '600', color: isDark ? '#94a3b8' : '#64748b', textAlign: 'center' },
-    proBtn: { paddingHorizontal: 24, paddingVertical: 10, backgroundColor: '#3b82f6', borderRadius: 20, marginTop: 4 },
+    proBtn: { paddingHorizontal: 24, paddingVertical: 10, backgroundColor: accent, borderRadius: 20, marginTop: 4 },
     proBtnText: { color: '#fff', fontWeight: '800', fontSize: 13 },
 });

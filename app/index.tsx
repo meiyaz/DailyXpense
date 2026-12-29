@@ -1,3 +1,4 @@
+import { useAccent } from "../store/useAccent";
 import { View, Text, Pressable, ScrollView, TextInput, Modal, Image, StyleSheet, useColorScheme as useRNColorScheme, Platform } from "react-native";
 import Animated, { Keyframe } from "react-native-reanimated";
 import { useAudioPlayer } from 'expo-audio';
@@ -18,6 +19,7 @@ import { OnboardingTour } from "../components/OnboardingTour";
 let hasShownWelcomeSession = false;
 
 export default function Home() {
+    const accent = useAccent();
     // Hooks & State
     const { expenses } = useExpenses();
     const router = useRouter();
@@ -166,21 +168,21 @@ export default function Home() {
                                 onPress={() => router.push('/dashboard')}
                                 className="w-10 h-10 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-full items-center justify-center shadow-sm active:bg-gray-50 dark:active:bg-gray-800"
                             >
-                                <Ionicons name="stats-chart" size={16} color="#3b82f6" />
+                                <Ionicons name="stats-chart" size={16} color={accent} />
                             </Pressable>
 
                             <Link href="/settings" asChild>
-                                <Pressable className={`w-11 h-11 border-2 rounded-full items-center justify-center shadow-md active:bg-gray-50 dark:active:bg-gray-800 relative ${isPremium ? 'border-amber-400 dark:border-amber-500 bg-amber-50 dark:bg-amber-900/20' : 'border-blue-100 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20'}`}>
+                                <Pressable className={`w-11 h-11 border-2 rounded-full items-center justify-center shadow-md active:bg-gray-50 dark:active:bg-gray-800 relative ${isPremium ? 'border-amber-400 dark:border-amber-500 bg-amber-50 dark:bg-amber-900/20' : 'border-primary/20 dark:border-primary/40 bg-primary/10 dark:bg-primary/20'}`}>
                                     {isImage(avatar) ? (
                                         <Image source={{ uri: avatar }} className="w-full h-full rounded-full" />
                                     ) : isIcon(avatar) ? (
-                                        <View className={`w-full h-full items-center justify-center rounded-full ${isPremium ? 'bg-amber-50 dark:bg-amber-900/20' : 'bg-blue-50 dark:bg-blue-900/20'}`}>
-                                            <Ionicons name={avatar as any} size={22} color={isPremium ? "#d97706" : "#2563eb"} />
+                                        <View className={`w-full h-full items-center justify-center rounded-full ${isPremium ? 'bg-amber-50 dark:bg-amber-900/20' : 'bg-primary/10 dark:bg-primary/20'}`}>
+                                            <Ionicons name={avatar as any} size={22} color={isPremium ? "#d97706" : accent} />
                                         </View>
                                     ) : (
                                         <Text className="text-2xl">{avatar || "👤"}</Text>
                                     )}
-                                    <View className="absolute -bottom-0.5 -right-0.5 bg-blue-600 rounded-full p-1 border-2 border-white dark:border-black shadow-lg">
+                                    <View className="absolute -bottom-0.5 -right-0.5 bg-primary rounded-full p-1 border-2 border-white dark:border-black shadow-lg">
                                         <Ionicons name="settings" size={8} color="white" />
                                     </View>
                                 </Pressable>
@@ -195,7 +197,7 @@ export default function Home() {
                         <View className="flex-1 flex-row items-center bg-gray-100 dark:bg-gray-900 rounded-xl px-3 py-1.5">
                             <Ionicons name="search" size={20} color="#9ca3af" />
                             <TextInput
-                                className="flex-1 ml-2 text-base text-gray-800 dark:text-white py-1"
+                                className="min-w-0 flex-1 ml-2 text-base text-gray-800 dark:text-white py-1"
                                 placeholder="Search expenses..."
                                 value={searchQuery}
                                 onChangeText={setSearchQuery}
@@ -209,7 +211,7 @@ export default function Home() {
                         </View>
                         <Pressable
                             onPress={() => setIsFilterExpanded(!isFilterExpanded)}
-                            className={`w-12 h-[42px] items-center justify-center rounded-xl border ${isFilterExpanded ? 'bg-blue-600 border-blue-600' : 'bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-800'}`}
+                            className={`w-12 h-[42px] items-center justify-center rounded-xl border ${isFilterExpanded ? 'bg-primary border-primary' : 'bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-800'}`}
                         >
                             <Ionicons name={isFilterExpanded ? "grid" : "grid-outline"} size={20} color={isFilterExpanded ? "white" : "#6b7280"} />
                         </Pressable>
@@ -219,7 +221,7 @@ export default function Home() {
                         <View className="flex-row flex-wrap gap-2">
                             <Pressable
                                 onPress={() => toggleCategory("All")}
-                                className={`px-4 py-1.5 rounded-full border ${selectedCategories.length === 0 ? "bg-blue-600 border-blue-600" : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"}`}
+                                className={`px-4 py-1.5 rounded-full border ${selectedCategories.length === 0 ? "bg-primary border-primary" : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"}`}
                             >
                                 <Text className={`text-xs font-bold ${selectedCategories.length === 0 ? "text-white" : "text-gray-600 dark:text-gray-300"}`}>All</Text>
                             </Pressable>
@@ -231,8 +233,8 @@ export default function Home() {
                                         onPress={() => toggleCategory(cat.name)}
                                         className="flex-row items-center px-3 py-1.5 rounded-full border mb-1 mr-1"
                                         style={{
-                                            backgroundColor: isSelected ? "#2563eb" : (isDark ? "#111827" : "#ffffff"),
-                                            borderColor: isSelected ? "#2563eb" : (isDark ? "#1f2937" : "#e5e7eb")
+                                            backgroundColor: isSelected ? accent : (isDark ? "#111827" : "#ffffff"),
+                                            borderColor: isSelected ? accent : (isDark ? "#1f2937" : "#e5e7eb")
                                         }}
                                     >
                                         <Ionicons name={cat.icon as any} size={12} color={isSelected ? "white" : cat.color} style={{ marginRight: 4 }} />
@@ -250,7 +252,7 @@ export default function Home() {
                         <View className="flex-row items-center gap-2">
                             <Pressable
                                 onPress={() => toggleCategory("All")}
-                                className={`px-4 py-1.5 rounded-full border ${selectedCategories.length === 0 ? "bg-blue-600 border-blue-600" : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"}`}
+                                className={`px-4 py-1.5 rounded-full border ${selectedCategories.length === 0 ? "bg-primary border-primary" : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"}`}
                             >
                                 <Text className={`text-xs font-bold ${selectedCategories.length === 0 ? "text-white" : "text-gray-600 dark:text-gray-300"}`}>All</Text>
                             </Pressable>
@@ -268,8 +270,8 @@ export default function Home() {
                                             onPress={() => toggleCategory(cat.name)}
                                             className="flex-row items-center px-3 py-1.5 rounded-full border"
                                             style={{
-                                                backgroundColor: isSelected ? "#2563eb" : (isDark ? "#111827" : "#ffffff"),
-                                                borderColor: isSelected ? "#2563eb" : (isDark ? "#1f2937" : "#e5e7eb")
+                                                backgroundColor: isSelected ? accent : (isDark ? "#111827" : "#ffffff"),
+                                                borderColor: isSelected ? accent : (isDark ? "#1f2937" : "#e5e7eb")
                                             }}
                                         >
                                             <Ionicons name={cat.icon as any} size={12} color={isSelected ? "white" : cat.color} style={{ marginRight: 4 }} />

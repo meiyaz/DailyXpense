@@ -12,6 +12,11 @@
 - **Smart Expense Tracking**: Lightning-fast, categorized logging with real-time feedback.
 - **Spend Review Pro**: (Premium) Advanced AI-driven insights and visual intelligence to decode your spending habits.
 - **Premium Exports**: (Premium) Generate clean, tax-ready PDF and Excel reports in seconds.
+- **Receipt Scanning**: (Premium) Fills in the shop, date and total from a photo. The photo is read on the device and never uploaded.
+- **Category Groups**: (Premium) Put categories into groups such as Home or Kids and see spending by group.
+- **Accent Colors**: Six colors for the whole app, in light and dark mode.
+
+Premium is free for now. There is no payment in the app.
 
 ### 🛡️ Institutional Security
 - **Vault Security**: Protect your financial secrets with a private 4-digit PIN.
@@ -66,11 +71,19 @@ DailyXpense leverages the absolute cutting edge of the Expo ecosystem:
     EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
     ```
 
-4. **Launch the Experience**
+4. **Google Sign-In (optional)**
+   - In Google Cloud, make an OAuth client of type *Web application* with the redirect address `https://<project>.supabase.co/auth/v1/callback`.
+   - In Supabase, open **Authentication > Providers > Google**, switch it on and paste the client ID and secret.
+   - In **Authentication > URL Configuration**, add your site address and `dailyxpense://auth/callback` to the redirect URLs.
+
+   The Google button shows up in the app by itself once the provider is on.
+
+5. **Launch the Experience**
    ```bash
    npx expo start --clear
    ```
    - Press `a` (Android), `i` (iOS), or `w` (Web) to see the app in action.
+   - Receipt scanning on a phone needs the built app, not Expo Go.
 
 ---
 

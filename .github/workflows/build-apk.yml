@@ -36,6 +36,8 @@ jobs:
 
       - name: Sync Expo Environment
         run: npx expo install --check
+        # A newer patch version is only a hint, so it does not stop the build
+        continue-on-error: true
 
       - name: Build APK with EAS
         run: npx eas-cli build --platform android --profile preview --non-interactive --local

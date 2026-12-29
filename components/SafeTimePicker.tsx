@@ -83,7 +83,7 @@ export function SafeTimePicker({ visible, date, theme, onClose, onChange, onSave
                                                     onChange({ type: 'set', nativeEvent: {} } as any, newDate);
                                                 }}
                                                 style={Platform.OS === 'web' ? { cursor: 'pointer' } as any : undefined}
-                                                className={`h-10 items-center justify-center ${isSelected ? 'bg-blue-100 dark:bg-blue-900/40' : ''}`}
+                                                className={`h-10 items-center justify-center ${isSelected ? 'bg-primary/15 dark:bg-primary/30' : ''}`}
                                             >
                                                 <Text className={`text-lg font-bold ${isSelected ? 'text-primary' : 'text-gray-400'}`}>
                                                     {h}
@@ -108,7 +108,7 @@ export function SafeTimePicker({ visible, date, theme, onClose, onChange, onSave
                                                 onChange({ type: 'set', nativeEvent: {} } as any, newDate);
                                             }}
                                             style={Platform.OS === 'web' ? { cursor: 'pointer' } as any : undefined}
-                                            className={`h-10 items-center justify-center ${date.getMinutes() === parseInt(m) ? 'bg-blue-100 dark:bg-blue-900/40' : ''}`}
+                                            className={`h-10 items-center justify-center ${date.getMinutes() === parseInt(m) ? 'bg-primary/15 dark:bg-primary/30' : ''}`}
                                         >
                                             <Text className={`text-lg font-bold ${date.getMinutes() === parseInt(m) ? 'text-primary' : 'text-gray-400'}`}>
                                                 {m}
@@ -138,7 +138,7 @@ export function SafeTimePicker({ visible, date, theme, onClose, onChange, onSave
                                                     onChange({ type: 'set', nativeEvent: {} } as any, newDate);
                                                 }}
                                                 style={Platform.OS === 'web' ? { cursor: 'pointer' } as any : undefined}
-                                                className={`h-10 items-center justify-center ${isSelected ? 'bg-blue-100 dark:bg-blue-900/40' : ''}`}
+                                                className={`h-10 items-center justify-center ${isSelected ? 'bg-primary/15 dark:bg-primary/30' : ''}`}
                                             >
                                                 <Text className={`text-lg font-bold ${isSelected ? 'text-primary' : 'text-gray-400'}`}>
                                                     {period}
@@ -159,7 +159,7 @@ export function SafeTimePicker({ visible, date, theme, onClose, onChange, onSave
                             </Pressable>
                             <Pressable
                                 onPress={() => onSaveIos(date)}
-                                className="flex-1 bg-primary p-4 rounded-xl items-center active:bg-blue-700 shadow-lg shadow-blue-200 dark:shadow-none"
+                                className="flex-1 bg-primary p-4 rounded-xl items-center active:bg-primary/80 shadow-lg shadow-primary/30 dark:shadow-none"
                             >
                                 <Text className="font-bold text-white">Save Time</Text>
                             </Pressable>

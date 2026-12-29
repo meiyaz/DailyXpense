@@ -1,3 +1,4 @@
+import { useAccent } from "../store/useAccent";
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Platform, ActivityIndicator, Dimensions } from 'react-native';
 import { ScrollView } from 'react-native';
@@ -12,6 +13,7 @@ import { hashPin } from '../lib/crypto';
 const { width } = Dimensions.get('window');
 
 export default function LockScreen() {
+    const accent = useAccent();
     const { setIsAppUnlocked, securityPin, biometricsEnabled, appLockEnabled, updateSettings } = useSettings();
     const { user, sendOtp, verifyOtp, signOut } = useAuth();
 
@@ -171,16 +173,16 @@ export default function LockScreen() {
         >
             {loading && (
                 <View className="absolute inset-0 bg-white/50 dark:bg-black/50 z-50 items-center justify-center">
-                    <ActivityIndicator size="large" color="#2563eb" />
+                    <ActivityIndicator size="large" color={accent} />
                 </View>
             )}
 
             <View className="items-center mb-12">
-                <View className="w-20 h-20 bg-blue-100 dark:bg-blue-900/30 rounded-full items-center justify-center mb-4">
+                <View className="w-20 h-20 bg-primary/15 dark:bg-primary/20 rounded-full items-center justify-center mb-4">
                     <Ionicons
                         name={mode === 'entry' ? "lock-closed" : (mode === 'recovery_otp' ? "mail-open" : "key")}
                         size={40}
-                        color="#2563eb"
+                        color={accent}
                     />
                 </View>
                 <Text className="text-2xl font-bold text-gray-900 dark:text-white">
@@ -198,16 +200,16 @@ export default function LockScreen() {
                 <View className="items-center w-full">
                     <TouchableOpacity
                         onPress={authenticateNative}
-                        className="w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-full items-center justify-center mb-8 shadow-sm active:scale-95 transition-transform"
+                        className="w-24 h-24 bg-primary/10 dark:bg-primary/20 rounded-full items-center justify-center mb-8 shadow-sm active:scale-95 transition-transform"
                     >
-                        <Ionicons name="finger-print" size={48} color="#2563eb" />
+                        <Ionicons name="finger-print" size={48} color={accent} />
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         onPress={() => setShowKeypad(true)}
                         className="py-3 px-6"
                     >
-                        <Text className="text-blue-600 dark:text-blue-400 font-semibold text-base">Use PIN instead</Text>
+                        <Text className="text-primary dark:text-primary font-semibold text-base">Use PIN instead</Text>
                     </TouchableOpacity>
                 </View>
             ) : (
@@ -224,7 +226,7 @@ export default function LockScreen() {
                                 <View
                                     key={i}
                                     className={`w-4 h-4 rounded-full border-2 ${active
-                                        ? 'bg-blue-600 border-blue-600'
+                                        ? 'bg-primary border-primary'
                                         : 'border-gray-300 dark:border-gray-700'
                                         } ${error && mode === 'entry' ? 'border-red-500 bg-red-500' : ''}`}
                                 />
@@ -280,10 +282,10 @@ export default function LockScreen() {
                     {mode === 'entry' && biometricsEnabled && Platform.OS !== 'web' && (
                         <TouchableOpacity
                             onPress={authenticateNative}
-                            className="mt-4 flex-row items-center justify-center px-6 py-3 bg-blue-50 dark:bg-blue-900/20 rounded-full"
+                            className="mt-4 flex-row items-center justify-center px-6 py-3 bg-primary/10 dark:bg-primary/20 rounded-full"
                         >
-                            <Ionicons name="finger-print" size={20} color="#2563eb" style={{ marginRight: 8 }} />
-                            <Text className="text-blue-600 dark:text-blue-400 font-semibold">Use Biometrics</Text>
+                            <Ionicons name="finger-print" size={20} color={accent} style={{ marginRight: 8 }} />
+                            <Text className="text-primary dark:text-primary font-semibold">Use Biometrics</Text>
                         </TouchableOpacity>
                     )}
                 </>
@@ -293,14 +295,14 @@ export default function LockScreen() {
             <View className="mt-12 items-center">
                 {mode === 'entry' ? (
                     <TouchableOpacity onPress={handleForgotPin}>
-                        <Text className="text-blue-600 dark:text-blue-400 font-semibold text-base">Forgot PIN?</Text>
+                        <Text className="text-primary dark:text-primary font-semibold text-base">Forgot PIN?</Text>
                     </TouchableOpacity>
                 ) : mode === 'recovery_otp' ? (
                     <View className="items-center">
                         <TouchableOpacity
                             onPress={handleVerifyRecoveryOtp}
                             disabled={otp.length !== 6}
-                            className={`mb-6 px-8 py-3 bg-blue-600 rounded-full ${otp.length !== 6 ? 'opacity-50' : ''}`}
+                            className={`mb-6 px-8 py-3 bg-primary rounded-full ${otp.length !== 6 ? 'opacity-50' : ''}`}
                         >
                             <Text className="text-white font-bold">Verify Code</Text>
                         </TouchableOpacity>

@@ -1,4 +1,4 @@
-import { Modal, View, Text, Pressable, StyleSheet, Platform } from "react-native";
+import { Modal, View, Text, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, { ZoomIn, ZoomOut } from "react-native-reanimated";
 
@@ -69,7 +69,7 @@ export function CustomAlert({ visible, title, message, icon, buttons = [{ text: 
                                         if (onClose) onClose();
                                     }}
                                     className={`${isVertical ? 'w-full' : 'flex-1'} py-3 px-4 rounded-xl items-center justify-center active:opacity-80
-                                        ${isPrimary ? 'bg-blue-600' : (isDestructive ? 'bg-red-50 dark:bg-red-900/20' : 'bg-gray-100 dark:bg-gray-800')}
+                                        ${isPrimary ? 'bg-primary' : (isDestructive ? 'bg-red-50 dark:bg-red-900/20' : 'bg-gray-100 dark:bg-gray-800')}
                                     `}
                                 >
                                     <Text className={`font-bold ${isPrimary ? 'text-white' : (isDestructive ? 'text-red-500' : 'text-gray-700 dark:text-gray-300')
@@ -101,9 +101,5 @@ const styles = StyleSheet.create({
         borderRadius: 24,
         padding: 24,
         alignItems: 'center',
-        ...Platform.select({
-            web: { backgroundColor: 'white' },
-            default: {}
-        })
     }
 });

@@ -1,3 +1,4 @@
+import { useAccent } from "../store/useAccent";
 import { View, Text, Pressable, TextInput, useColorScheme } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Expense, useExpenses } from "../store/ExpenseContext";
@@ -20,6 +21,7 @@ interface ExpenseListItemProps {
 export function ExpenseListItem({ expense, isLast, isEditing = false, onEditStart, onEditEnd }: ExpenseListItemProps) {
     const { deleteExpense, updateExpense } = useExpenses();
     const { categories, maxAmount, theme, locale } = useSettings();
+    const accent = useAccent();
     const systemScheme = useColorScheme();
     const isDark = theme === 'dark' || (theme === 'system' && systemScheme === 'dark');
     // Removed local isEditing state, relying on props or internal handle if optional.
@@ -138,7 +140,7 @@ export function ExpenseListItem({ expense, isLast, isEditing = false, onEditStar
 
     if (effectiveIsEditing) {
         return (
-            <View className={`bg-blue-50 dark:bg-blue-900/30 p-4 border-l-4 border-l-blue-500 ${!isLast ? 'border-b border-gray-100 dark:border-gray-800' : ''}`}>
+            <View className={`bg-primary/10 dark:bg-primary/20 p-4 border-l-4 border-l-primary ${!isLast ? 'border-b border-gray-100 dark:border-gray-800' : ''}`}>
                 {/* Header Close */}
                 <View className="flex-row justify-end items-center mb-2">
                     <Pressable onPress={() => effectiveSetIsEditing(false)}>
@@ -232,7 +234,7 @@ export function ExpenseListItem({ expense, isLast, isEditing = false, onEditStar
                             <View
                                 style={{
                                     width: `${Math.min((parseFloat(amount) || 0) / maxAmount * 100, 100)}%`,
-                                    backgroundColor: (parseFloat(amount) || 0) > maxAmount * 0.9 ? '#ef4444' : '#3b82f6',
+                                    backgroundColor: (parseFloat(amount) || 0) > maxAmount * 0.9 ? '#ef4444' : accent,
                                     height: '100%'
                                 }}
                             />
@@ -260,9 +262,9 @@ export function ExpenseListItem({ expense, isLast, isEditing = false, onEditStar
 
                         <Pressable
                             onPress={handleSave}
-                            className="p-2 rounded-full bg-blue-100 dark:bg-blue-900/30"
+                            className="p-2 rounded-full bg-primary/15 dark:bg-primary/20"
                         >
-                            <Ionicons name="checkmark" size={20} color="#3b82f6" />
+                            <Ionicons name="checkmark" size={20} color={accent} />
                         </Pressable>
                     </View>
                 </View>

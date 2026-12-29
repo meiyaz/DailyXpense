@@ -25,6 +25,7 @@ interface ExpenseContextType {
     deleteExpense: (id: string) => void;
     updateExpense: (id: string, updates: Partial<Expense>) => void;
     resetExpenses: () => Promise<void>;
+    renameCategory: (from: string, to: string) => Promise<void>;
     isLoading: boolean;
 }
 
@@ -341,8 +342,30 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
         SyncService.pushChanges();
     };
 
+    // Entries store the category by name, so a renamed category has to be renamed in them too
+    const renameCategory = async (from: string, to: string) => {
+        try {
+            if (Platform.OS === 'web') {
+                const { error } = await supabase
+                    .from('expenses')
+                    .update({ category: to, updated_at: new Date().toISOString() })
+                    .eq('user_id', userId)
+                    .eq('category', from);
+                if (error) throw error;
+            } else {
+                await db.update(expensesSchema)
+                    .set({ category: to, syncStatus: 'PENDING', updatedAt: new Date() })
+                    .where(and(eq(expensesSchema.userId, userId), eq(expensesSchema.category, from)));
+                SyncService.pushChanges();
+            }
+            await loadExpenses();
+        } catch (e: any) {
+            console.error("Failed to rename category", e);
+        }
+    };
+
     return (
-        <ExpenseContext.Provider value={{ expenses, addExpense, deleteExpense, updateExpense, resetExpenses, isLoading }}>
+        <ExpenseContext.Provider value={{ expenses, addExpense, deleteExpense, updateExpense, resetExpenses, renameCategory, isLoading }}>
             {children}
         </ExpenseContext.Provider>
     );

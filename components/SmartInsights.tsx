@@ -1,3 +1,4 @@
+import { useAccent } from '../store/useAccent';
 import React, { useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useExpenses } from '../store/ExpenseContext';
@@ -9,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 export const SmartInsights = () => {
     const { expenses } = useExpenses();
     const { theme, currency } = useSettings();
+    const accent = useAccent();
     const isDark = theme === 'dark';
 
     const insights = useMemo(() => InsightsService.getInsights(expenses, currency), [expenses, currency]);
@@ -22,13 +24,13 @@ export const SmartInsights = () => {
         if (insight.type === 'velocity' && insight.sentiment === 'positive') {
             return isDark ? ['#10b981' + '20', '#10b981' + '05'] as const : ['#d1fae5', '#f0fdf4'] as const;
         }
-        return isDark ? ['#3b82f6' + '20', '#3b82f6' + '05'] as const : ['#eff6ff', '#f8fafc'] as const;
+        return [accent + (isDark ? '20' : '15'), accent + '05'] as const;
     };
 
     const getIconColor = (insight: Insight) => {
         if (insight.type === 'alert' || (insight.type === 'velocity' && insight.sentiment === 'negative')) return isDark ? '#f87171' : '#dc2626';
         if (insight.type === 'velocity' && insight.sentiment === 'positive') return isDark ? '#34d399' : '#059669';
-        return isDark ? '#60a5fa' : '#2563eb';
+        return accent;
     };
 
     return (

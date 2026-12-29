@@ -20,6 +20,37 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+// Google sends the phone back to the app with either a one-time code or the two session tokens in the link
+async function finishSignIn(link: string): Promise<{ message: string } | null> {
+    const url = new URL(link);
+    const values = new URLSearchParams(url.hash.replace(/^#/, '') || url.search);
+
+    const problem = values.get('error_description') || values.get('error');
+    if (problem) return { message: problem };
+
+    const code = values.get('code');
+    if (code) return (await supabase.auth.exchangeCodeForSession(code)).error;
+
+    const access_token = values.get('access_token');
+    const refresh_token = values.get('refresh_token');
+    if (access_token && refresh_token) return (await supabase.auth.setSession({ access_token, refresh_token })).error;
+
+    return { message: "Google did not finish the sign in. Please try again." };
+}
+
+// Asks the Supabase project whether Google sign in is switched on there
+export async function googleIsOn(): Promise<boolean> {
+    try {
+        const base = process.env.EXPO_PUBLIC_SUPABASE_URL;
+        const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+        if (!base || !key) return false;
+        const res = await fetch(`${base}/auth/v1/settings`, { headers: { apikey: key } });
+        return res.ok && Boolean((await res.json())?.external?.google);
+    } catch {
+        return false;
+    }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<SupabaseUser | null>(null);
     const [session, setSession] = useState<Session | null>(null);
@@ -100,36 +131,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const signInWithGoogle = async () => {
         try {
-            const redirectUrl = makeRedirectUri({
-                scheme: 'dailyxpense',
-                path: 'auth/callback',
-            });
-
+            const isWeb = Platform.OS === 'web';
+            const redirectTo = isWeb ? window.location.origin : makeRedirectUri({ scheme: 'dailyxpense', path: 'auth/callback' });
 
             const { data, error } = await supabase.auth.signInWithOAuth({
                 provider: 'google',
-                options: {
-                    redirectTo: redirectUrl,
-                    skipBrowserRedirect: false,
-                },
+                // On the web the page itself goes to Google and comes back signed in
+                options: { redirectTo, skipBrowserRedirect: !isWeb },
             });
-
             if (error) return { error };
+            if (isWeb) return { error: null };
 
-            if (Platform.OS !== 'web' && data.url) {
-                const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
-                if (result.type !== 'success') {
-                    return { error: { message: "Sign in canceled" } };
-                }
-            }
-
-            return { error: null };
+            const result = await WebBrowser.openAuthSessionAsync(data.url!, redirectTo);
+            if (result.type !== 'success') return { error: { message: "Sign in was cancelled." } };
+            return { error: await finishSignIn(result.url) };
         } catch (e: any) {
             console.error("Google Signin Error", e);
             return { error: e };
         }
     };
-
 
     const signOut = async () => {
         await supabase.auth.signOut();

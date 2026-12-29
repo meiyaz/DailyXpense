@@ -1,3 +1,4 @@
+import { useAccent } from "../../store/useAccent";
 import React from 'react';
 import { View, Text, Pressable, Switch, Platform } from 'react-native';
 import { Ionicons } from "@expo/vector-icons";
@@ -25,6 +26,7 @@ export const SecuritySection: React.FC<SecuritySectionProps> = ({
         biometricsEnabled,
         updateSettings
     } = useSettings();
+    const accent = useAccent();
 
     const [isBiometricSupported, setIsBiometricSupported] = React.useState(false);
 
@@ -46,8 +48,8 @@ export const SecuritySection: React.FC<SecuritySectionProps> = ({
                     className={`flex-row items-center justify-between p-3 border-b border-gray-100 dark:border-gray-800 relative ${notificationsEnabled ? 'active:bg-gray-100 dark:active:bg-gray-800' : 'opacity-80'}`}
                 >
                     <View className="flex-row items-center">
-                        <View className="w-7 h-7 bg-blue-50 dark:bg-blue-900/20 rounded-full items-center justify-center mr-3">
-                            <Ionicons name="notifications-outline" size={14} color="#3b82f6" />
+                        <View className="w-7 h-7 bg-primary/10 dark:bg-primary/20 rounded-full items-center justify-center mr-3">
+                            <Ionicons name="notifications-outline" size={14} color={accent} />
                         </View>
                         <View>
                             <Text className="text-sm font-medium text-gray-700 dark:text-gray-300">Daily Reminders</Text>
@@ -73,7 +75,7 @@ export const SecuritySection: React.FC<SecuritySectionProps> = ({
                         <Switch
                             value={notificationsEnabled}
                             onValueChange={handleToggleNotifications}
-                            trackColor={{ false: "#d1d5db", true: "#3b82f6" }}
+                            trackColor={{ false: "#d1d5db", true: accent }}
                             thumbColor={"white"}
                         />
                     </View>
@@ -98,7 +100,7 @@ export const SecuritySection: React.FC<SecuritySectionProps> = ({
                     <Switch
                         value={appLockEnabled}
                         onValueChange={onAppLockSwitch}
-                        trackColor={{ false: "#d1d5db", true: "#3b82f6" }}
+                        trackColor={{ false: "#d1d5db", true: accent }}
                         thumbColor={"white"}
                     />
                 </Pressable>
@@ -145,7 +147,7 @@ export const SecuritySection: React.FC<SecuritySectionProps> = ({
                                     }
                                 }
                             }}
-                            trackColor={{ false: "#d1d5db", true: "#3b82f6" }}
+                            trackColor={{ false: "#d1d5db", true: accent }}
                             thumbColor={"white"}
                         />
                     </View>

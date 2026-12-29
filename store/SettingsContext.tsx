@@ -8,6 +8,7 @@ import { db } from "../db/client";
 import { settings as settingsSchema } from "../db/schema";
 import { eq } from "drizzle-orm";
 import { hashPin } from "../lib/crypto";
+import { toAccent, type AccentColor } from "../lib/accent";
 import { registerForPushNotificationsAsync, checkPermissionStatus, scheduleLocalNotification } from "../lib/notifications";
 
 export interface Category {
@@ -16,6 +17,7 @@ export interface Category {
     color: string;
     icon: string; // Ionicons name
     type?: 'expense' | 'income'; // Defaults to 'expense'
+    group?: string; // e.g. "Home" or "Kids"
 }
 
 interface SettingsContextType {
@@ -31,7 +33,7 @@ interface SettingsContextType {
     securityPin: string | null;
     biometricsEnabled: boolean;
     theme: 'system' | 'light' | 'dark' | 'custom';
-    accentColor: 'emerald' | 'rose' | 'amber' | 'violet' | 'cyan';
+    accentColor: AccentColor;
     lastSyncTime: number | null;
     maxAmount: number;
     isPremium: boolean;
@@ -51,14 +53,14 @@ interface SettingsContextType {
         securityPin: string | null;
         biometricsEnabled: boolean;
         theme: 'system' | 'light' | 'dark' | 'custom';
-        accentColor: 'emerald' | 'rose' | 'amber' | 'violet' | 'cyan';
+        accentColor: AccentColor;
         lastSyncTime: number | null;
         maxAmount: number;
         isPremium: boolean;
         automaticCloudSync: boolean;
     }>) => void;
-    addCategory: (name: string, color: string, icon: string, type?: 'expense' | 'income') => void;
-    updateCategory: (id: string, name: string, color: string, icon: string, type?: 'expense' | 'income') => void;
+    addCategory: (name: string, color: string, icon: string, type?: 'expense' | 'income', group?: string) => void;
+    updateCategory: (id: string, name: string, color: string, icon: string, type?: 'expense' | 'income', group?: string) => void;
     deleteCategory: (id: string) => void;
     resetToDefaults: () => void;
     scheduleNotification: (title: string, body: string) => Promise<void>; // Exposed for manual triggering
@@ -102,7 +104,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     const [securityPin, setSecurityPin] = useState<string | null>(null);
     const [biometricsEnabled, setBiometricsEnabled] = useState(false);
     const [theme, setTheme] = useState<'system' | 'light' | 'dark' | 'custom'>('system');
-    const [accentColor, setAccentColor] = useState<'emerald' | 'rose' | 'amber' | 'violet' | 'cyan'>('emerald');
+    const [accentColor, setAccentColor] = useState<AccentColor>('blue');
     const [lastSyncTime, setLastSyncTime] = useState<number | null>(null);
     const [maxAmount, setMaxAmount] = useState(1000000); // Default 10L
     const [isPremium, setIsPremium] = useState(false);
@@ -195,7 +197,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         setSecurityPin(null);
         setBiometricsEnabled(false);
         setTheme('system');
-        setAccentColor('emerald');
+        setAccentColor('blue');
         setIsPremium(false);
         setAutomaticCloudSync(false);
     };
@@ -301,7 +303,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         setTheme(themeVal);
 
         const accent = s.accentColor ?? s.accent_color;
-        setAccentColor(accent || 'emerald');
+        setAccentColor(toAccent(accent));
 
         const catsRaw = s.categories;
         let loadedCats = DEFAULT_CATEGORIES;
@@ -460,15 +462,15 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         saveSettings(updates);
     };
 
-    const addCategory = (name: string, color: string, icon: string, type: 'expense' | 'income' = 'expense') => {
-        const newCat: Category = { id: Date.now().toString(), name, color, icon, type };
+    const addCategory = (name: string, color: string, icon: string, type: 'expense' | 'income' = 'expense', group?: string) => {
+        const newCat: Category = { id: Date.now().toString(), name, color, icon, type, group };
         const updated = [...categories, newCat];
         setCategories(updated);
         saveSettings({ categories: updated });
     };
 
-    const updateCategory = (id: string, name: string, color: string, icon: string, type: 'expense' | 'income' = 'expense') => {
-        const updated = categories.map(c => c.id === id ? { ...c, name, color, icon, type } : c);
+    const updateCategory = (id: string, name: string, color: string, icon: string, type: 'expense' | 'income' = 'expense', group?: string) => {
+        const updated = categories.map(c => c.id === id ? { ...c, name, color, icon, type, group } : c);
         setCategories(updated);
         saveSettings({ categories: updated });
     };

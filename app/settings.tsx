@@ -1,3 +1,4 @@
+import { useAccent } from "../store/useAccent";
 import * as LocalAuthentication from 'expo-local-authentication';
 
 import { Platform, Linking } from 'react-native';
@@ -21,6 +22,9 @@ import { SecuritySection } from "../components/settings/SecuritySection";
 import { PremiumSection } from "../components/settings/PremiumSection";
 import { AccountSection } from "../components/settings/AccountSection";
 import { CategoryModal } from "../components/settings/CategoryModal";
+import { ACCENTS, type AccentColor } from "../lib/accent";
+import { randomColor } from "../lib/categories";
+import { useExpenses } from "../store/ExpenseContext";
 import { CustomAlert } from "../components/ui/CustomAlert";
 
 const PROFILE_ICONS = [
@@ -38,10 +42,11 @@ const CURRENCIES = [
 ];
 
 export default function Settings() {
+    const accent = useAccent();
     const router = useRouter();
     // const { signOut, user } = useAuth(); // Unused
     const {
-        currency, theme,
+        currency, theme, accentColor, categories,
         reminderTime,
         securityPin,
         avatar, name,
@@ -50,6 +55,7 @@ export default function Settings() {
         updateCategory,
         deleteCategory,
     } = useSettings();
+    const { renameCategory } = useExpenses();
     const systemScheme = useRNColorScheme();
     const isDark = theme === 'system' ? systemScheme === 'dark' : theme === 'dark';
 
@@ -78,6 +84,8 @@ export default function Settings() {
     const [newCategoryName, setNewCategoryName] = useState("");
     const [newCategoryIcon, setNewCategoryIcon] = useState("pricetag");
     const [newCategoryType, setNewCategoryType] = useState<'expense' | 'income'>('expense');
+    const [newCategoryColor, setNewCategoryColor] = useState(randomColor);
+    const [newCategoryGroup, setNewCategoryGroup] = useState("");
 
     const [showBudgetModal, setShowBudgetModal] = useState(false);
     const [tempBudget, setTempBudget] = useState("");
@@ -167,6 +175,8 @@ export default function Settings() {
         setNewCategoryName("");
         setNewCategoryIcon("pricetag");
         setNewCategoryType("expense");
+        setNewCategoryColor(randomColor());
+        setNewCategoryGroup("");
         setShowCategoryCreator(true);
     };
 
@@ -175,20 +185,28 @@ export default function Settings() {
         setNewCategoryName(cat.name);
         setNewCategoryIcon(cat.icon);
         setNewCategoryType(cat.type || 'expense');
+        setNewCategoryColor(cat.color);
+        setNewCategoryGroup(cat.group || "");
         setShowCategoryCreator(true);
     };
 
     const handleSaveCategory = () => {
-        if (!newCategoryName.trim()) return;
+        const name = newCategoryName.trim();
+        if (!name) return;
 
+        // Entries find their category by name, so two categories cannot share one
+        const taken = categories.some((c) => c.id !== editingCategory?.id && c.name.toLowerCase() === name.toLowerCase());
+        if (taken) {
+            showCustomAlert("Name Already Used", `You already have a category called "${name}".`, "alert-circle");
+            return;
+        }
 
-
+        const group = newCategoryGroup.trim() || undefined;
         if (editingCategory) {
-            updateCategory(editingCategory.id, newCategoryName.trim(), editingCategory.color, newCategoryIcon, newCategoryType);
+            updateCategory(editingCategory.id, name, newCategoryColor, newCategoryIcon, newCategoryType, group);
+            if (name !== editingCategory.name) renameCategory(editingCategory.name, name);
         } else {
-            const colors = ["#EF4444", "#F59E0B", "#10B981", "#8B5CF6", "#6366F1", "#EC4899", "#3B82F6", "#14B8A6"];
-            const randomColor = colors[Math.floor(Math.random() * colors.length)];
-            addCategory(newCategoryName.trim(), randomColor, newCategoryIcon, newCategoryType);
+            addCategory(name, newCategoryColor, newCategoryIcon, newCategoryType, group);
         }
 
         setShowCategoryCreator(false);
@@ -352,7 +370,7 @@ export default function Settings() {
                         }}
                     />
 
-                    <PremiumSection showCustomAlert={showCustomAlert} />
+                    <PremiumSection />
 
                     <AccountSection />
 
@@ -372,17 +390,17 @@ export default function Settings() {
                         <View className="flex-row gap-2 mb-6">
                             <Pressable
                                 onPress={() => pickImage(true)}
-                                className="flex-1 bg-blue-50 dark:bg-blue-900/20 p-3 rounded-2xl items-center border border-blue-100 dark:border-blue-900/10"
+                                className="flex-1 bg-primary/10 dark:bg-primary/20 p-3 rounded-2xl items-center border border-primary/20 dark:border-primary/20"
                             >
-                                <Ionicons name="camera" size={24} color="#2563eb" />
-                                <Text className="text-[10px] font-bold text-blue-600 dark:text-blue-400 mt-1 uppercase">Camera</Text>
+                                <Ionicons name="camera" size={24} color={accent} />
+                                <Text className="text-[10px] font-bold text-primary dark:text-primary mt-1 uppercase">Camera</Text>
                             </Pressable>
                             <Pressable
                                 onPress={() => pickImage(false)}
-                                className="flex-1 bg-blue-50 dark:bg-blue-900/20 p-3 rounded-2xl items-center border border-blue-100 dark:border-blue-900/10"
+                                className="flex-1 bg-primary/10 dark:bg-primary/20 p-3 rounded-2xl items-center border border-primary/20 dark:border-primary/20"
                             >
-                                <Ionicons name="images" size={24} color="#2563eb" />
-                                <Text className="text-[10px] font-bold text-blue-600 dark:text-blue-400 mt-1 uppercase">Gallery</Text>
+                                <Ionicons name="images" size={24} color={accent} />
+                                <Text className="text-[10px] font-bold text-primary dark:text-primary mt-1 uppercase">Gallery</Text>
                             </Pressable>
                             {isImage(avatar) && (
                                 <Pressable
@@ -413,9 +431,9 @@ export default function Settings() {
                                             updateSettings({ avatar: item });
                                             setShowAvatarPicker(false);
                                         }}
-                                        className={`w-12 h-12 bg-gray-50 dark:bg-gray-800 rounded-2xl items-center justify-center ${avatar === item ? 'bg-blue-100 dark:bg-blue-900/40 ring-2 ring-blue-500' : ''} `}
+                                        className={`w-12 h-12 bg-gray-50 dark:bg-gray-800 rounded-2xl items-center justify-center ${avatar === item ? 'bg-primary/15 dark:bg-primary/30 ring-2 ring-primary' : ''} `}
                                     >
-                                        <Ionicons name={item as any} size={24} color={avatar === item ? "#2563eb" : (isDark ? "#9ca3af" : "#4b5563")} />
+                                        <Ionicons name={item as any} size={24} color={avatar === item ? accent : (isDark ? "#9ca3af" : "#4b5563")} />
                                     </TouchableOpacity>
                                 )}
                             />
@@ -447,14 +465,14 @@ export default function Settings() {
                                         updateSettings({ currency: curr.symbol, locale: curr.locale });
                                         setShowCurrencyPicker(false);
                                     }}
-                                    className={`w-[45%] flex-row items-center p-4 rounded-xl border ${currency === curr.symbol ? "bg-blue-50 dark:bg-blue-900/20 border-primary" : "bg-gray-50 dark:bg-gray-800 border-gray-100 dark:border-gray-700"
+                                    className={`w-[45%] flex-row items-center p-4 rounded-xl border ${currency === curr.symbol ? "bg-primary/10 dark:bg-primary/20 border-primary" : "bg-gray-50 dark:bg-gray-800 border-gray-100 dark:border-gray-700"
                                         } `}
                                 >
                                     <Text className="text-2xl mr-3 font-bold text-gray-900 dark:text-white">{curr.symbol}</Text>
                                     <Text className="text-sm font-semibold text-gray-600 dark:text-gray-400">{curr.name}</Text>
                                     {currency === curr.symbol && (
                                         <View className="ml-auto">
-                                            <Ionicons name="checkmark-circle" size={20} color="#2563eb" />
+                                            <Ionicons name="checkmark-circle" size={20} color={accent} />
                                         </View>
                                     )}
                                 </Pressable>
@@ -474,6 +492,10 @@ export default function Settings() {
                 setNewCategoryType={setNewCategoryType}
                 newCategoryIcon={newCategoryIcon}
                 setNewCategoryIcon={setNewCategoryIcon}
+                newCategoryColor={newCategoryColor}
+                setNewCategoryColor={setNewCategoryColor}
+                newCategoryGroup={newCategoryGroup}
+                setNewCategoryGroup={setNewCategoryGroup}
                 handleSaveCategory={handleSaveCategory}
                 handleDeleteFromModal={handleDeleteFromModal}
                 isDark={isDark}
@@ -513,9 +535,9 @@ export default function Settings() {
                                         const current = parseInt(tempBudget || '0', 10);
                                         setTempBudget((current + amount).toString());
                                     }}
-                                    className="bg-blue-50 dark:bg-blue-900/20 px-3 py-2 rounded-full border border-blue-100 dark:border-blue-900/30 active:bg-blue-100 dark:active:bg-blue-900/40"
+                                    className="bg-primary/10 dark:bg-primary/20 px-3 py-2 rounded-full border border-primary/20 dark:border-primary/20 active:bg-primary/20 dark:active:bg-primary/30"
                                 >
-                                    <Text className="text-primary dark:text-blue-400 font-semibold text-xs">+ {currency}{amount.toLocaleString()}</Text>
+                                    <Text className="text-primary dark:text-primary font-semibold text-xs">+ {currency}{amount.toLocaleString()}</Text>
                                 </Pressable>
                             ))}
                         </View>
@@ -533,7 +555,7 @@ export default function Settings() {
                                     updateSettings({ budget: isNaN(val) ? 0 : val });
                                     setShowBudgetModal(false);
                                 }}
-                                className="flex-1 bg-primary p-4 rounded-xl items-center active:bg-blue-700 shadow-lg shadow-blue-200 dark:shadow-none"
+                                className="flex-1 bg-primary p-4 rounded-xl items-center active:bg-primary/80 shadow-lg shadow-primary/30 dark:shadow-none"
                             >
                                 <Text className="font-bold text-white">Save Budget</Text>
                             </Pressable>
@@ -563,31 +585,47 @@ export default function Settings() {
                                         updateSettings({ theme: t.id as any });
                                         setShowThemePicker(false);
                                     }}
-                                    className={`flex-row items-center p-4 rounded-xl border ${theme === t.id ? "bg-blue-50 dark:bg-blue-900/20 border-primary" : "bg-gray-50 dark:bg-gray-800 border-gray-100 dark:border-gray-700"
+                                    className={`flex-row items-center p-4 rounded-xl border ${theme === t.id ? "bg-primary/10 dark:bg-primary/20 border-primary" : "bg-gray-50 dark:bg-gray-800 border-gray-100 dark:border-gray-700"
                                         }`}
                                 >
-                                    <View className={`w-8 h-8 rounded-full items-center justify-center mr-3 ${theme === t.id ? "bg-white dark:bg-blue-800" : "bg-white dark:bg-gray-700"
+                                    <View className={`w-8 h-8 rounded-full items-center justify-center mr-3 ${theme === t.id ? "bg-white dark:bg-primary/40" : "bg-white dark:bg-gray-700"
                                         }`}>
-                                        <Ionicons name={t.icon as any} size={18} color={theme === t.id ? "#2563eb" : "#6b7280"} />
+                                        <Ionicons name={t.icon as any} size={18} color={theme === t.id ? accent : "#6b7280"} />
                                     </View>
-                                    <Text className={`text-base font-semibold ${theme === t.id ? "text-primary dark:text-blue-400" : "text-gray-700 dark:text-gray-300"
+                                    <Text className={`text-base font-semibold ${theme === t.id ? "text-primary dark:text-primary" : "text-gray-700 dark:text-gray-300"
                                         }`}>{t.label}</Text>
                                     {theme === t.id && (
                                         <View className="ml-auto">
-                                            <Ionicons name="checkmark-circle" size={20} color="#2563eb" />
+                                            <Ionicons name="checkmark-circle" size={20} color={accent} />
                                         </View>
                                     )}
                                 </Pressable>
                             ))}
 
-                            <View className="mt-4 pt-4 border-t border-gray-100 opacity-50">
-                                <Text className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Accent Colors (Coming Soon)</Text>
-                                <View className="flex-row items-center justify-between p-4 rounded-xl border border-gray-100 bg-gray-50">
-                                    <View className="flex-row items-center">
-                                        <Ionicons name="color-palette" size={20} color="#9ca3af" />
-                                        <Text className="ml-3 font-semibold text-gray-400">Custom Colors</Text>
-                                    </View>
-                                    <Ionicons name="lock-closed" size={16} color="#9ca3af" />
+                            <View className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+                                <Text className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Accent Color</Text>
+                                <View className="flex-row justify-between">
+                                    {(Object.keys(ACCENTS) as AccentColor[]).map((id) => {
+                                        const color = ACCENTS[id][isDark ? 'dark' : 'light'];
+                                        const chosen = accentColor === id;
+                                        return (
+                                            <Pressable
+                                                key={id}
+                                                onPress={() => updateSettings({ accentColor: id })}
+                                                accessibilityRole="radio"
+                                                accessibilityState={{ checked: chosen }}
+                                                accessibilityLabel={ACCENTS[id].name}
+                                                className="items-center"
+                                            >
+                                                <View style={{ borderColor: chosen ? color : 'transparent' }} className="border-2 rounded-full p-0.5">
+                                                    <View style={{ backgroundColor: color }} className="w-9 h-9 rounded-full items-center justify-center">
+                                                        {chosen && <Ionicons name="checkmark" size={18} color="white" />}
+                                                    </View>
+                                                </View>
+                                                <Text className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 mt-1">{ACCENTS[id].name}</Text>
+                                            </Pressable>
+                                        );
+                                    })}
                                 </View>
                             </View>
                         </View>
@@ -703,7 +741,7 @@ export default function Settings() {
                                 <Pressable
                                     key={limit}
                                     onPress={() => setTempMaxAmount(limit.toString())}
-                                    className={`w-[29%] aspect-square rounded-2xl border-2 items-center justify-center ${tempMaxAmount === limit.toString() ? 'bg-blue-600 border-blue-600 shadow-lg shadow-blue-500/30' : 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700'} active:scale-95 transition-transform`}
+                                    className={`w-[29%] aspect-square rounded-2xl border-2 items-center justify-center ${tempMaxAmount === limit.toString() ? 'bg-primary border-primary shadow-lg shadow-primary/30' : 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700'} active:scale-95 transition-transform`}
                                 >
                                     <View className={`w-8 h-8 rounded-full mb-1 items-center justify-center ${tempMaxAmount === limit.toString() ? 'bg-white/20' : 'bg-gray-50 dark:bg-gray-700'}`}>
                                         <Text className={`text-[10px] font-bold ${tempMaxAmount === limit.toString() ? 'text-white' : 'text-gray-400'}`}>
@@ -722,7 +760,7 @@ export default function Settings() {
                                 <View
                                     style={{
                                         width: `${Math.min((parseInt(tempMaxAmount || '0') / 1000000) * 100, 100)}%`,
-                                        backgroundColor: '#3b82f6',
+                                        backgroundColor: accent,
                                         height: '100%'
                                     }}
                                 />
