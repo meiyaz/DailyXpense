@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useColorScheme } from "nativewind";
 import { useColorScheme as useRNColorScheme, Platform, AppState, AppStateStatus } from "react-native";
-import { supabase } from "../lib/supabase";
+import { cloud } from "../lib/cloud";
 import { useAuth } from "./AuthContext";
 import { db } from "../db/client";
 import { settings as settingsSchema } from "../db/schema";
@@ -208,10 +208,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         try {
             let loadedSettings: any = null;
 
-            // 1. Load from Local DB (Native only) or Web (Supabase only initially)
+            // 1. The phone reads its own database first, the web asks the server
             if (Platform.OS === 'web') {
-                const { data } = await supabase.from('settings').select('*').eq('user_id', userId).single();
-                if (data) loadedSettings = data;
+                if (userId !== "offline_user") loadedSettings = await cloud.getSettings();
             } else {
                 // Native: Load from SQLite (Cache)
                 const result = await db.query.settings.findFirst({
@@ -222,13 +221,14 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
                     applySettings(loadedSettings); // Render fast with cache
                 }
 
-                // Native: Fetch from Supabase (Sync Down)
-                const { data: cloudData } = await supabase.from('settings').select('*').eq('user_id', userId).single();
+                // The newest settings are on the server. Without internet the phone keeps its own.
+                const cloudData = userId === "offline_user" ? null : await cloud.getSettings().catch(() => undefined);
                 if (cloudData) {
-                    // Cloud data found, updating local...
                     loadedSettings = cloudData;
-                    // Update cache
-                    await saveToLocalDb(cloudData);
+                    await saveToLocalDb({ id: userId, ...cloudData });
+                } else if (cloudData === null && result && userId !== "offline_user") {
+                    // The server has none yet, so it gets the ones from this phone
+                    await cloud.saveSettings(toCloud({ ...result, categories: JSON.parse(result.categories || '[]') }));
                 }
             }
 
@@ -252,7 +252,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     };
 
     const applySettings = (s: any) => {
-        // Parse DB fields (snake_case from Supabase/SQLite usually, but Drizzle mapping might help)
+        // Names are snake_case from the server and camelCase from the phone's database
         setCurrency(s.currency || "₹");
         setLocale(s.locale || "en-IN");
         setName(s.name || "");
@@ -268,7 +268,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         const premiumStatus = premium === true || premium === 1;
         setAutomaticCloudSync((autoSync === true || autoSync === 1) && premiumStatus);
 
-        // Handle booleans (SQLite stores 0/1, Supabase bool)
+        // Handle booleans (SQLite stores 0/1)
         const notif = s.notificationsEnabled ?? s.notifications_enabled;
         setNotificationsEnabled(notif === true || notif === 1);
 
@@ -383,40 +383,34 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         }
     };
 
-    const saveSettingsToDb = async (merged: any) => {
-        const now = new Date();
-        const isWeb = Platform.OS === 'web';
-        const payload = {
-            id: userId,
-            user_id: userId,
-            currency: merged.currency,
-            locale: merged.locale,
-            name: merged.name,
-            avatar: merged.avatar,
-            budget: merged.budget,
-            notifications_enabled: merged.notificationsEnabled,
-            reminder_time: merged.reminderTime,
-            app_lock_enabled: merged.appLockEnabled,
-            security_pin: merged.securityPin,
-            biometrics_enabled: merged.biometricsEnabled,
-            theme: merged.theme,
-            accent_color: merged.accentColor,
-            categories: JSON.stringify(merged.categories),
-            max_amount: merged.maxAmount,
-            is_premium: merged.isPremium,
-            automatic_cloud_sync: merged.automaticCloudSync,
-            updated_at: now.toISOString(),
-            sync_status: 'PENDING'
-        };
+    const toCloud = (merged: any) => ({
+        currency: merged.currency,
+        locale: merged.locale,
+        name: merged.name,
+        avatar: merged.avatar,
+        budget: merged.budget,
+        notifications_enabled: merged.notificationsEnabled,
+        reminder_time: merged.reminderTime,
+        app_lock_enabled: merged.appLockEnabled,
+        security_pin: merged.securityPin,
+        biometrics_enabled: merged.biometricsEnabled,
+        theme: merged.theme,
+        accent_color: merged.accentColor,
+        categories: JSON.stringify(merged.categories),
+        max_amount: merged.maxAmount,
+        is_premium: merged.isPremium,
+        automatic_cloud_sync: merged.automaticCloudSync,
+    });
 
+    const saveSettingsToDb = async (merged: any) => {
+        const payload = toCloud(merged);
+        // The phone saves first, so nothing is lost without internet
+        if (Platform.OS !== 'web') await saveToLocalDb({ id: userId, ...payload });
+        if (userId === "offline_user") return;
         try {
-            if (userId !== "offline_user") {
-                const { error } = await supabase.from('settings').upsert(payload);
-                if (error) console.error("Supabase settings sync error", error);
-            }
-            if (!isWeb) await saveToLocalDb(payload);
+            await cloud.saveSettings(payload);
         } catch (e) {
-            console.error("Failed to save settings to DB", e);
+            console.error("Failed to save settings to the server", e);
         }
     };
 

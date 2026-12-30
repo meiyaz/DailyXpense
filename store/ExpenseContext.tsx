@@ -7,7 +7,7 @@ import { expenses as expensesSchema } from "../db/schema";
 import { SyncService } from "../services/SyncService";
 import { eq, desc, and } from "drizzle-orm";
 import { Platform } from 'react-native';
-import { supabase } from "../lib/supabase";
+import { cloud } from "../lib/cloud";
 import { useAuth } from "./AuthContext";
 
 export interface Expense {
@@ -46,16 +46,12 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
             setIsLoading(true);
 
             if (Platform.OS === 'web') {
-                const { data, error } = await supabase
-                    .from('expenses')
-                    .select('*')
-                    .eq('user_id', userId)
-                    .eq('deleted', false)
-                    .order('date', { ascending: false });
-
-                if (error) throw error;
-
-                const mappedExpenses = (data || []).map((e: any) => {
+                if (userId === "offline_user") {
+                    setExpenses([]);
+                    return;
+                }
+                const { expenses: data } = await cloud.getExpenses();
+                const mappedExpenses = data.map((e: any) => {
                     // Smart Migration: Infer type from category if missing or default
                     let resolvedType = e.type;
                     if (!resolvedType || resolvedType === 'expense') {
@@ -214,13 +210,10 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
                     date: new Date(data.date).toISOString(),
                     category: data.category,
                     type: expenseType,
-                    user_id: userId,
                     created_at: now.toISOString(),
                     updated_at: now.toISOString(),
                 };
-                const { error } = await supabase.from('expenses').insert(payload);
-                if (error) console.error("Supabase insert error:", error);
-
+                await cloud.saveExpenses([payload]);
                 loadExpenses(); // Refresh list
                 return;
             }
@@ -252,14 +245,7 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
     const deleteExpense = async (id: string) => {
         try {
             if (Platform.OS === 'web') {
-                const { error } = await supabase
-                    .from('expenses')
-                    .update({
-                        deleted: true,
-                        updated_at: new Date().toISOString()
-                    })
-                    .eq('id', id);
-                if (error) console.error("Supabase delete error:", error);
+                await cloud.changeExpense(id, { deleted: true });
                 loadExpenses();
                 return;
             }
@@ -283,19 +269,14 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
     const updateExpense = async (id: string, updates: Partial<Expense>) => {
         try {
             if (Platform.OS === 'web') {
-                const updatePayload: any = { updated_at: new Date().toISOString() };
+                const updatePayload: any = {};
                 if (updates.description) updatePayload.description = updates.description;
                 if (updates.amount) updatePayload.amount = updates.amount;
                 if (updates.category) updatePayload.category = updates.category;
                 if (updates.type) updatePayload.type = updates.type;
                 if (updates.date) updatePayload.date = new Date(updates.date).toISOString();
 
-                const { error } = await supabase
-                    .from('expenses')
-                    .update(updatePayload)
-                    .eq('id', id);
-
-                if (error) console.error("Supabase update error:", error);
+                await cloud.changeExpense(id, updatePayload);
                 loadExpenses();
                 return;
             }
@@ -324,12 +305,7 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
     // Clears every entry of this account. Throws when it fails, so the screen can say so.
     const resetExpenses = async () => {
         if (Platform.OS === 'web') {
-            const { error } = await supabase
-                .from('expenses')
-                .update({ deleted: true, updated_at: new Date().toISOString() })
-                .eq('user_id', userId)
-                .eq('deleted', false);
-            if (error) throw error;
+            await cloud.clearExpenses();
             setExpenses([]);
             return;
         }
@@ -346,12 +322,7 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
     const renameCategory = async (from: string, to: string) => {
         try {
             if (Platform.OS === 'web') {
-                const { error } = await supabase
-                    .from('expenses')
-                    .update({ category: to, updated_at: new Date().toISOString() })
-                    .eq('user_id', userId)
-                    .eq('category', from);
-                if (error) throw error;
+                await cloud.renameCategory(from, to);
             } else {
                 await db.update(expensesSchema)
                     .set({ category: to, syncStatus: 'PENDING', updatedAt: new Date() })

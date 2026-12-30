@@ -18,7 +18,7 @@ export const expenses = sqliteTable('expenses', {
 
 export const settings = sqliteTable('settings', {
   id: text('id').primaryKey(), // Usually user_id or 'local_settings'
-  userId: text('user_id').notNull(), // To link to Supabase user
+  userId: text('user_id').notNull(), // The account it belongs to
   currency: text('currency'),
   locale: text('locale'),
   name: text('name'),

@@ -2,7 +2,7 @@ import { View, Text, Pressable, TextInput, ActivityIndicator, Keyboard, Image, S
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useState, useEffect } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { googleIsOn, useAuth } from "../store/AuthContext";
+import { useAuth } from "../store/AuthContext";
 import { Stack, useRouter } from "expo-router";
 import { useSettings } from "../store/SettingsContext";
 import * as LocalAuthentication from "expo-local-authentication";
@@ -11,7 +11,7 @@ import { FloatingBackground } from "../components/FloatingBackground";
 import { CustomAlert } from "../components/ui/CustomAlert";
 
 export default function Login() {
-    const { sendOtp, verifyOtp, signInWithGoogle } = useAuth();
+    const { sendOtp, verifyOtp } = useAuth();
     const { securityPin, updateSettings, setIsAppUnlocked } = useSettings();
 
     const router = useRouter();
@@ -22,7 +22,6 @@ export default function Login() {
     const [pin, setPin] = useState("");
     const [confirmPin, setConfirmPin] = useState("");
     const [loading, setLoading] = useState(false);
-    const [googleReady, setGoogleReady] = useState(false);
     const [resendTimer, setResendTimer] = useState(0);
     const [emailError, setEmailError] = useState("");
     const [sendSuccess, setSendSuccess] = useState(false);
@@ -40,18 +39,6 @@ export default function Login() {
     const closeAlert = () => setAlertConfig(prev => ({ ...prev, visible: false }));
     const showCustomAlert = (title: string, message: string, icon: any, buttons: any[] = [{ text: "OK" }]) => {
         setAlertConfig({ visible: true, title, message, icon, buttons });
-    };
-
-    // The Google button appears once Google is switched on in the Supabase project
-    useEffect(() => {
-        googleIsOn().then(setGoogleReady);
-    }, []);
-
-    const handleGoogle = async () => {
-        setLoading(true);
-        const { error } = await signInWithGoogle();
-        setLoading(false);
-        if (error) showCustomAlert("Google Sign-In", error.message || "Could not sign in with Google. Please try again.", "alert-circle");
     };
 
     useEffect(() => {
@@ -138,10 +125,10 @@ export default function Login() {
 
         setLoading(true);
         try {
-            const { error, session } = await verifyOtp(cleanEmail, cleanOtp);
+            const { error } = await verifyOtp(cleanEmail, cleanOtp);
             if (error) {
                 showCustomAlert("Verification Failed", error.message || JSON.stringify(error), "close-circle");
-            } else if (session) {
+            } else {
                 // Check if we need to set up a PIN (Native only)
                 if (Platform.OS !== 'web' && !securityPin) {
                     setMode("setup_pin");
@@ -343,7 +330,7 @@ export default function Login() {
 
                                 <View className="mt-8">
                                     {resendTimer > 0 ? (
-                                        <Text className="text-gray-400 font-bold text-xs tracking-widest uppercase">Valid for {resendTimer}s</Text>
+                                        <Text className="text-gray-400 font-bold text-xs tracking-widest uppercase">New code in {resendTimer}s</Text>
                                     ) : (
                                         <Pressable onPress={() => handleSendOtp(true)}>
                                             <Text className="text-primary font-black text-xs uppercase tracking-widest">Resend Code</Text>
@@ -438,17 +425,6 @@ export default function Login() {
                                 <Text className="font-bold text-white text-xl">Get Started</Text>
                                 <Ionicons name="arrow-forward" size={20} color="white" style={{ marginLeft: 8 }} />
                             </Pressable>
-
-                            {googleReady && (
-                                <Pressable
-                                    onPress={handleGoogle}
-                                    disabled={loading}
-                                    className={`w-full h-16 bg-white border border-gray-200 rounded-2xl flex-row items-center justify-center active:opacity-80 ${loading ? 'opacity-40' : ''}`}
-                                >
-                                    <Ionicons name="logo-google" size={20} color="black" style={{ marginRight: 12 }} />
-                                    <Text className="font-bold text-gray-700 text-lg">Continue with Google</Text>
-                                </Pressable>
-                            )}
                         </View>
                     ) : (
                         <Pressable

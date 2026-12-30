@@ -1,137 +1,89 @@
-import { addEventListener } from '@react-native-community/netinfo';
+import { and, eq } from 'drizzle-orm';
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db } from '../db/client';
 import { expenses } from '../db/schema';
-import { supabase } from '../lib/supabase';
-import { eq } from 'drizzle-orm';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { cloud, currentUser } from '../lib/cloud';
 
-const LAST_PULL_KEY = 'last_pull_timestamp';
+const AT_ONCE = 200;
+const lastPullKey = (userId: string) => `@daily_xpense_last_pull_${userId}`;
 
+// Keeps the phone's own database and the server the same. The website has no database of its own.
 export const SyncService = {
-    async init() {
-        // Listen for network changes
-        addEventListener((state) => {
-            if (state.isConnected) {
-                this.sync();
-            }
-        });
-    },
-
-    async sync(options: { force?: boolean } = {}) {
-        // Starting sync...
+    // With force, a problem is thrown so the screen can show it
+    async sync({ force = false }: { force?: boolean } = {}) {
+        if (Platform.OS === 'web') return;
         try {
-            // Check Auto-Sync Setting if not forced
-            if (!options.force) {
-                const settings = await db.query.settings.findFirst();
-                // Default to true if missing, or check exact value
-                // Logic: If settings exists AND automaticCloudSync is explicitly false, then skip.
-                if (settings && settings.automaticCloudSync === false) {
-                    console.log('Auto-Sync skipped (disabled in settings)');
-                    return;
-                }
-            }
-
-            await this.pushChanges({ force: true });
-            await this.pullChanges();
-            // Sync complete
-        } catch (e: any) {
+            const user = await currentUser();
+            if (!user || (!force && await isSwitchedOff(user.id))) return;
+            await push(user.id);
+            await pull(user.id);
+        } catch (e) {
             console.error('Sync failed:', e);
+            if (force) throw e;
         }
     },
 
-    async pushChanges(options: { force?: boolean } = {}) {
-        // 1. Check Auto-Sync Setting if not forced
-        if (!options.force) {
-            const settings = await db.query.settings.findFirst();
-            if (settings && settings.automaticCloudSync === false) {
-                console.log('Push skipped (disabled in settings)');
-                return;
-            }
+    async pushChanges() {
+        if (Platform.OS === 'web') return;
+        try {
+            const user = await currentUser();
+            if (user && !(await isSwitchedOff(user.id))) await push(user.id);
+        } catch (e) {
+            // The entries stay marked and go with the next sync
+            console.error('Failed to push expenses:', e);
         }
+    },
+};
 
-        // 2. Get pending changes
-        const pendingExpenses = await db.query.expenses.findMany({
-            where: eq(expenses.syncStatus, 'PENDING'),
-        });
+async function isSwitchedOff(userId: string) {
+    const settings = await db.query.settings.findFirst({ where: (row: any) => eq(row.userId, userId) });
+    return settings?.automaticCloudSync === false;
+}
 
-        if (pendingExpenses.length === 0) return;
+async function push(userId: string) {
+    const pending = await db.query.expenses.findMany({
+        where: and(eq(expenses.syncStatus, 'PENDING'), eq(expenses.userId, userId)),
+    });
 
-        // Pushing changes to Supabase
-        const payloads = pendingExpenses.map((exp: any) => ({
+    for (let start = 0; start < pending.length; start += AT_ONCE) {
+        const part = pending.slice(start, start + AT_ONCE);
+        await cloud.saveExpenses(part.map((exp: any) => ({
             id: exp.id,
             description: exp.description,
             amount: exp.amount,
-            date: exp.date.toISOString(), // Ensure ISO string
+            date: exp.date.toISOString(),
             category: exp.category,
-            user_id: exp.userId,
+            type: exp.type || 'expense',
+            deleted: exp.deleted === true || exp.deleted === 1,
             created_at: exp.createdAt.toISOString(),
             updated_at: exp.updatedAt.toISOString(),
-            deleted: exp.deleted === true || exp.deleted === 1,
-            type: exp.type || 'expense'
-        }));
-
-        const { error: pushError } = await supabase.from('expenses').upsert(payloads);
-
-        if (!pushError) {
-            await db.update(expenses)
-                .set({ syncStatus: 'SYNCED' })
-                .where(eq(expenses.syncStatus, 'PENDING'));
-        } else {
-            console.error('Failed to push expenses:', pushError);
+        })));
+        // An entry that was changed again in the meantime stays marked
+        for (const exp of part) {
+            await db.update(expenses).set({ syncStatus: 'SYNCED' }).where(and(eq(expenses.id, exp.id), eq(expenses.updatedAt, exp.updatedAt)));
         }
-    },
-
-    async pullChanges() {
-        const lastPull = await AsyncStorage.getItem(LAST_PULL_KEY);
-        const lastPullTime = lastPull ? new Date(parseInt(lastPull)).toISOString() : new Date(0).toISOString();
-
-        const { data, error } = await supabase
-            .from('expenses')
-            .select('*')
-            .gt('updated_at', lastPullTime);
-
-        if (error || !data) {
-            console.error('Failed to pull changes:', error);
-            return;
-        }
-
-        if (data.length > 0) {
-            // Pulling changes from Supabase
-            const items = data as any[];
-            for (const remoteExp of items) {
-                await db.insert(expenses)
-                    .values({
-                        id: remoteExp.id,
-                        description: remoteExp.description,
-                        amount: remoteExp.amount,
-                        category: remoteExp.category,
-                        date: new Date(remoteExp.date),
-                        userId: remoteExp.user_id,
-                        createdAt: new Date(remoteExp.created_at),
-                        updatedAt: new Date(remoteExp.updated_at),
-                        syncStatus: 'SYNCED',
-                        deleted: remoteExp.deleted === true || remoteExp.deleted === 1,
-                        type: remoteExp.type || 'expense'
-                    } as any)
-                    .onConflictDoUpdate({
-                        target: expenses.id,
-                        set: {
-                            description: remoteExp.description,
-                            amount: remoteExp.amount,
-                            category: remoteExp.category,
-                            date: new Date(remoteExp.date),
-                            userId: remoteExp.user_id,
-                            createdAt: new Date(remoteExp.created_at),
-                            updatedAt: new Date(remoteExp.updated_at),
-                            syncStatus: 'SYNCED',
-                            deleted: remoteExp.deleted === true || remoteExp.deleted === 1,
-                            type: remoteExp.type || 'expense'
-                        } as any
-                    });
-            }
-        }
-
-        await AsyncStorage.setItem(LAST_PULL_KEY, Date.now().toString());
     }
-};
+}
 
+async function pull(userId: string) {
+    const since = await AsyncStorage.getItem(lastPullKey(userId));
+    const { expenses: received, until } = await cloud.getExpenses(since);
+
+    for (const exp of received) {
+        const values = {
+            description: exp.description,
+            amount: exp.amount,
+            category: exp.category,
+            date: new Date(exp.date),
+            userId,
+            createdAt: new Date(exp.created_at),
+            updatedAt: new Date(exp.updated_at),
+            syncStatus: 'SYNCED',
+            deleted: exp.deleted,
+            type: exp.type,
+        } as any;
+        await db.insert(expenses).values({ id: exp.id, ...values }).onConflictDoUpdate({ target: expenses.id, set: values });
+    }
+    await AsyncStorage.setItem(lastPullKey(userId), until);
+}

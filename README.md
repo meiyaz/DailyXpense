@@ -25,7 +25,7 @@ Premium is free for now. There is no payment in the app.
 
 ### ☁️ Robust Architecture
 - **Offline-First**: Add expenses anywhere, anytime—even in a tunnel. Data syncs automatically once you're back on the grid.
-- **Instant Cloud Sync**: (Premium) Powered by Supabase to keep your data perfectly consistent across all your devices.
+- **Instant Cloud Sync**: (Premium) Keeps your data the same on all your devices.
 - **Zen Design Philosophy**: A minimal, glassmorphic UI that scales beautifully from mobile screens to the web.
 
 ---
@@ -37,7 +37,8 @@ DailyXpense leverages the absolute cutting edge of the Expo ecosystem:
 - **Core**: [React Native](https://reactnative.dev/) + [Expo SDK 54+](https://expo.dev/)
 - **Navigation**: [Expo Router](https://docs.expo.dev/router/introduction/) (File-based, nested modal support)
 - **Database (Local)**: SQLite via [Drizzle ORM](https://orm.drizzle.team/)
-- **Database (Cloud)**: [Supabase](https://supabase.com/) (PostgreSQL + RLS Security)
+- **Server**: a few functions in `api/` on [Vercel](https://vercel.com/)
+- **Database (Cloud)**: PostgreSQL on [Neon](https://neon.com/). Neon Auth sends and checks the sign-in codes
 - **Styling**: [NativeWind](https://www.nativewind.dev/) (Tailwind CSS)
 - **Animations**: [React Native Reanimated](https://docs.swmansion.com/react-native-reanimated/)
 - **Security**: [Expo Secure Store](https://docs.expo.dev/versions/latest/sdk/secure-store/) + [Local Authentication](https://docs.expo.dev/versions/latest/sdk/local-authentication/)
@@ -64,26 +65,23 @@ DailyXpense leverages the absolute cutting edge of the Expo ecosystem:
    npm install
    ```
 
-3. **Cloud Configuration**
-    Create a `.env` file in the root directory for standard Supabase integration:
-    ```env
-    EXPO_PUBLIC_SUPABASE_URL=your_supabase_url
-    EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-    ```
-
-4. **Google Sign-In (optional)**
-   - In Google Cloud, make an OAuth client of type *Web application* with the redirect address `https://<project>.supabase.co/auth/v1/callback`.
-   - In Supabase, open **Authentication > Providers > Google**, switch it on and paste the client ID and secret.
-   - In **Authentication > URL Configuration**, add your site address and `dailyxpense://auth/callback` to the redirect URLs.
-
-   The Google button shows up in the app by itself once the provider is on.
-
-5. **Launch the Experience**
+3. **Launch the Experience**
    ```bash
    npx expo start --clear
    ```
    - Press `a` (Android), `i` (iOS), or `w` (Web) to see the app in action.
    - Receipt scanning on a phone needs the built app, not Expo Go.
+   - The phone app uses the live server. For another one, put `EXPO_PUBLIC_API_URL=https://your-server` in `.env`.
+
+### Your own server
+
+1. In the Vercel project open **Storage**, create a Neon database with **Auth** switched on, and connect it to the project.
+2. In the Neon console, open **Auth > Configuration > Domains** and check that the address of your site is on the list. Codes are only sent for listed sites.
+3. Deploy. The build makes the tables from `database.sql`.
+
+To run the website and the server together on your computer, use `npx vercel dev`.
+
+Codes come from Neon's shared address. For real use, set your own email server in the Neon console under **Auth**.
 
 ---
 
